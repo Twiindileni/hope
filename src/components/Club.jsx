@@ -13,7 +13,7 @@ export default function Club() {
     <section id="club" className="club">
       <div className="container club__grid">
         <div className="club__media reveal">
-          <img src="/images/gallery/team.jpg" alt={`${c.clubName} squad`} loading="lazy" />
+          <img src="/images/gallery/team-2026.jpg" alt={`${c.clubName} squad`} loading="lazy" />
           <div className="club__badge">
             <img src="/images/crest.png" alt="" loading="lazy" />
           </div>

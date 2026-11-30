@@ -3,9 +3,10 @@
 
 const positions = [
   'Defender', 'Midfielder', 'Midfielder', 'Forward', 'Defender', 'Forward',
-  'Defender', 'Midfielder', 'Goalkeeper', 'Defender', 'Forward',
+  'Defender', 'Midfielder', 'Goalkeeper', 'Defender', 'Forward', 'Midfielder',
+  'Goalkeeper', 'Defender', 'Midfielder',
 ];
-const numbers = [4, 8, 6, 9, 3, 11, 5, 10, 1, 2, 7];
+const numbers = [4, 8, 6, 9, 3, 11, 5, 10, 1, 2, 7, 12, 13, 14, 15];
 
 export const seedPlayers = positions.map((position, i) => ({
   id: `p${String(i + 1).padStart(2, '0')}`,
@@ -78,6 +79,9 @@ export const seedMatches = [
   // Rounds 6 & 7 — NFA weekly fixtures of 23 Nov 2026
   M('m06', 6, 'V-Power Angels FC', '/images/teams/vpower-angels.png', '2026-11-28T13:00:00+02:00', 'H.T.S Stadium, Windhoek', false, 'scheduled'),
   M('m07', 7, 'Millennium Julinho Ladies FC', '/images/teams/julinho.png', '2026-11-29T09:00:00+02:00', 'H.T.S Stadium, Windhoek', false, 'scheduled'),
+  // Rounds 8 & 9 — NFA weekly fixtures of 30 Nov 2026 (both Hope home games)
+  M('m08', 8, 'Pamwe SC', '', '2026-12-05T14:00:00+02:00', 'Independence Stadium, Oshakati', true, 'scheduled'),
+  M('m09', 9, 'UNAM Bokkies FC', '/images/teams/unam.png', '2026-12-06T14:00:00+02:00', 'Independence Stadium, Oshakati', true, 'scheduled'),
 ];
 
 // League results archive (all games per round) — source: NFA results of 22 Nov 2026
@@ -102,7 +106,32 @@ export const seedRounds = [
   ] },
 ];
 
-export const SEED_VERSION = 5;
+// Photos from the weekend shoot (29 Nov 2026), shown first in the gallery.
+export const newGallery2026 = [
+  '/images/gallery/team-2026.jpg',
+  '/images/gallery/skyball.jpg',
+  '/images/gallery/squad-staff-2026.jpg',
+  '/images/gallery/volley.jpg',
+  '/images/gallery/bicycle.jpg',
+  '/images/gallery/catch.jpg',
+  '/images/gallery/duo.jpg',
+  '/images/gallery/strike-2026.jpg',
+  '/images/gallery/chest-control.jpg',
+  '/images/gallery/overhead.jpg',
+  '/images/gallery/squad-line-2026.jpg',
+  '/images/gallery/juggle.jpg',
+  '/images/gallery/flick.jpg',
+  '/images/gallery/staff-2026.jpg',
+];
+
+// Management portraits from the weekend shoot — names and roles are edited in Admin → Players → Staff.
+export const seedManagement = [
+  { id: 's02', name: 'Team Management', role: 'Management', photo: '/images/staff-01.jpg' },
+  { id: 's03', name: 'Team Management', role: 'Management', photo: '/images/staff-02.jpg' },
+  { id: 's04', name: 'Team Management', role: 'Management', photo: '/images/staff-03.jpg' },
+];
+
+export const SEED_VERSION = 8;
 
 export const seed = {
   version: SEED_VERSION,
@@ -148,6 +177,7 @@ export const seed = {
       },
     ],
     gallery: [
+      ...newGallery2026,
       '/images/gallery/team.jpg',
       '/images/gallery/captain-run.jpg',
       '/images/gallery/huddle.jpg',
@@ -165,6 +195,7 @@ export const seed = {
   players: seedPlayers,
   staff: [
     { id: 's01', name: 'Tomas Kleopas', role: 'Public Relations', photo: '/images/staff-pr.jpg' },
+    ...seedManagement,
   ],
   matches: seedMatches,
   teams: seedTeams,

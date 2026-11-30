@@ -11,7 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { Redis } from '@upstash/redis';
-import { seed, seedMatches, seedTeams, seedTable, SEED_VERSION } from './seed.js';
+import { seed, seedMatches, seedTeams, seedTable, seedPlayers, seedManagement, newGallery2026, SEED_VERSION } from './seed.js';
 
 // Vercel names these variables differently depending on how the database was
 // connected (and may add a custom prefix such as "STORAGE_"), so look for any of them.
@@ -162,6 +162,31 @@ function migrate(s) {
       const exists = s.matches.some((x) => x.id === sm.id
         || (x.opponent === sm.opponent && ((x.competition || '').includes(`Round ${n}`) || (x.date || '').slice(0, 10) === sm.date.slice(0, 10))));
       if (!exists) s.matches.push(structuredClone(sm));
+    }
+  }
+  if (v < 6) {
+    // FNB WSL rounds 8 & 9 fixtures (NFA, 30 Nov 2026) — same rule as above: only adds what is missing.
+    for (const sm of seedMatches.filter((x) => x.id === 'm08' || x.id === 'm09')) {
+      const n = sm.competition.match(/Round (\d+)/)[1];
+      const exists = s.matches.some((x) => x.id === sm.id
+        || (x.opponent === sm.opponent && ((x.competition || '').includes(`Round ${n}`) || (x.date || '').slice(0, 10) === sm.date.slice(0, 10))));
+      if (!exists) s.matches.push(structuredClone(sm));
+    }
+    // Weekend photo shoot: put the new photos at the front of the gallery.
+    const g = s.content.gallery || [];
+    s.content.gallery = [...newGallery2026.filter((x) => !g.includes(x)), ...g];
+  }
+  if (v < 7) {
+    // New player cards p12–p15 for the weekend squad photos (names and numbers are edited in Admin → Players).
+    for (const sp of seedPlayers.filter((p) => ['p12', 'p13', 'p14', 'p15'].includes(p.id))) {
+      if (!s.players.some((p) => p.id === sp.id || p.photo === sp.photo)) s.players.push(structuredClone(sp));
+    }
+  }
+  if (v < 8) {
+    // Management portraits — added only if that card/photo isn't there yet.
+    s.staff = s.staff || [];
+    for (const st of seedManagement) {
+      if (!s.staff.some((x) => x.id === st.id || x.photo === st.photo)) s.staff.push(structuredClone(st));
     }
   }
   s.version = SEED_VERSION;

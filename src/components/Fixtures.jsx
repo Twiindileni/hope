@@ -85,7 +85,7 @@ export default function Fixtures() {
           </div>
 
           <aside className="season reveal">
-            <img src="/images/gallery/strike.jpg" alt="" loading="lazy" />
+            <img src="/images/gallery/strike-2026.jpg" alt="" loading="lazy" />
             <div className="season__body">
               <span className="eyebrow">Season {data.content.season}</span>
               <h3>{data.content.league}</h3>

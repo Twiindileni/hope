@@ -10,3 +10,4 @@ server/data/
 /*.jpeg
 /*.png
 vite.config.js.timestamp-*
+/images/
