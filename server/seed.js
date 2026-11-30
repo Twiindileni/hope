@@ -203,6 +203,7 @@ export const seed = {
   rounds: seedRounds,
   live: { matchId: null },
   invoices: [],
+  tactics: [],
   invoiceSettings: {
     prefix: 'HFC',
     nextNumber: 1,

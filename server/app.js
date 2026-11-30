@@ -205,6 +205,37 @@ crud('players', 'p', {
   }),
 });
 crud('teams', 't', { sanitize: (t) => ({ name: str(t.name), logo: str(t.logo) }) });
+
+// Tactics boards — private to the admin (never sent to the public website).
+const DRAW_KINDS = ['pass', 'run', 'dribble', 'line', 'zone', 'circle', 'pen', 'text'];
+const TOKEN_TYPES = ['home', 'away', 'ball', 'cone'];
+const r1 = (v) => Math.round(v * 10) / 10;
+const clampN = (v, lo, hi) => r1(Math.min(hi, Math.max(lo, num(v))));
+const pt = (p) => ({ x: clampN(p?.x, -10, 115), y: clampN(p?.y, -10, 78) });
+const color = (c) => (/^#[0-9a-f]{3,8}$/i.test(String(c || '')) ? String(c) : '#ffffff');
+const arr = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+function cleanBoard(b) {
+  const tokens = arr(b.tokens, 60).map((t) => ({
+    id: str(t.id).slice(0, 40), type: TOKEN_TYPES.includes(t.type) ? t.type : 'home',
+    playerId: str(t.playerId).slice(0, 40), num: str(t.num).slice(0, 3), label: str(t.label).slice(0, 40),
+    note: str(t.note).slice(0, 600), gk: !!t.gk,
+  })).filter((t) => t.id);
+  const ids = new Set(tokens.map((t) => t.id));
+  let frames = arr(b.frames, 20).map((f) => ({
+    note: str(f?.note).slice(0, 400),
+    pos: Object.fromEntries(Object.entries(f?.pos || {}).filter(([k]) => ids.has(k)).map(([k, v]) => [k, pt(v)])),
+    drawings: arr(f?.drawings, 80).map((d) => ({
+      id: str(d.id).slice(0, 40), kind: DRAW_KINDS.includes(d.kind) ? d.kind : 'line', color: color(d.color),
+      points: arr(d.points, 400).map(pt), c: d.c ? pt(d.c) : null, text: str(d.text).slice(0, 120),
+    })).filter((d) => d.points.length),
+  }));
+  if (!frames.length) frames = [{ note: '', pos: {}, drawings: [] }];
+  return {
+    name: str(b.name).slice(0, 80) || 'Untitled tactic', matchId: str(b.matchId).slice(0, 40), notes: str(b.notes),
+    view: b.view === 'half' ? 'half' : 'full', zones: !!b.zones, tokens, frames, updatedAt: new Date().toISOString(),
+  };
+}
+crud('tactics', 'tb', { sanitize: cleanBoard });
 app.put('/api/table', auth, (req, res) => {
   const b = req.body || {};
   const ids = new Set(db.get().teams.map((t) => t.id));
