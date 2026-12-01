@@ -107,6 +107,14 @@ export const seedRounds = [
 ];
 
 // Photos from the weekend shoot (29 Nov 2026), shown first in the gallery.
+// Hero cut-outs from the weekend photo shoot — one different player per slide.
+export const newHeroSlides = [
+  { kicker: '04.', title: 'Ball at Her Feet', text: 'Calm on the ball, composed under pressure.', image: '/images/hero-player-4.webp', bigWord: 'GOAL' },
+  { kicker: '05.', title: 'Strike First', text: 'Every touch with purpose, every shot with belief.', image: '/images/hero-player-5.webp', bigWord: 'FIRE' },
+  { kicker: '06.', title: 'Number 17', text: 'The name on the back is Hope. We carry it together.', image: '/images/hero-player-6.webp', bigWord: '17' },
+  { kicker: '07.', title: 'Rise Together', text: 'Young, hungry and growing stronger every week.', image: '/images/hero-player-7.webp', bigWord: 'RISE' },
+];
+
 export const newGallery2026 = [
   '/images/gallery/team-2026.jpg',
   '/images/gallery/skyball.jpg',
@@ -131,7 +139,7 @@ export const seedManagement = [
   { id: 's04', name: 'Team Management', role: 'Management', photo: '/images/staff-03.jpg' },
 ];
 
-export const SEED_VERSION = 8;
+export const SEED_VERSION = 9;
 
 export const seed = {
   version: SEED_VERSION,
@@ -172,9 +180,10 @@ export const seed = {
         kicker: '03.',
         title: 'Since 2022',
         text: "A young club with big dreams in the FNB Women's Super League.",
-        image: '/images/hero-player.png',
+        image: '/images/hero-player-3.webp',
         bigWord: '2022',
       },
+      ...newHeroSlides,
     ],
     gallery: [
       ...newGallery2026,

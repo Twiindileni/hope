@@ -11,7 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { Redis } from '@upstash/redis';
-import { seed, seedMatches, seedTeams, seedTable, seedPlayers, seedManagement, newGallery2026, SEED_VERSION } from './seed.js';
+import { seed, seedMatches, seedTeams, seedTable, seedPlayers, seedManagement, newGallery2026, newHeroSlides, SEED_VERSION } from './seed.js';
 
 // Vercel names these variables differently depending on how the database was
 // connected (and may add a custom prefix such as "STORAGE_"), so look for any of them.
@@ -187,6 +187,18 @@ function migrate(s) {
     s.staff = s.staff || [];
     for (const st of seedManagement) {
       if (!s.staff.some((x) => x.id === st.id || x.photo === st.photo)) s.staff.push(structuredClone(st));
+    }
+  }
+  if (v < 9) {
+    // More players in the hero: give the 3rd slide its own cut-out (it repeated the captain)
+    // and add the new slides — only images that aren't on a slide yet, admin edits untouched.
+    const slides = (s.content.slides ||= []);
+    const third = slides[2];
+    if (third && third.image === '/images/hero-player.png' && !slides.some((x) => x.image === '/images/hero-player-3.webp')) {
+      third.image = '/images/hero-player-3.webp';
+    }
+    for (const hs of newHeroSlides) {
+      if (!slides.some((x) => x.image === hs.image)) slides.push(structuredClone(hs));
     }
   }
   s.version = SEED_VERSION;
