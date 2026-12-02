@@ -223,6 +223,13 @@ function migrate(s) {
     if (t && !t.logo) t.logo = logo;
     for (const m of s.matches || []) if (/pamwe/i.test(m.opponent || '') && !m.opponentLogo) m.opponentLogo = logo;
   }
+  if (v < 13) {
+    // Restore the Round 8 home game against Pamwe SC (deleted by mistake on 2 Dec 2026) — only if it isn't there.
+    const sm = seedMatches.find((x) => x.id === 'm08');
+    const exists = s.matches.some((x) => x.id === 'm08'
+      || (/pamwe/i.test(x.opponent || '') && ((x.competition || '').includes('Round 8') || (x.date || '').slice(0, 10) === sm.date.slice(0, 10))));
+    if (sm && !exists) s.matches.push(structuredClone(sm));
+  }
   s.version = SEED_VERSION;
 }
 

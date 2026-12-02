@@ -4,7 +4,7 @@ import { useSite } from '../../lib/SiteContext.jsx';
 import { POSITIONS, fmtDate, fmtTime } from '../../lib/format.js';
 import { BENCH_MAX, FORMATION_NAMES, autoFill, emptyLineup, formationSlots, roleOf } from '../../lib/lineup.js';
 import LineupPitch from '../../components/LineupPitch.jsx';
-import { Modal, useAction } from './ui.jsx';
+import { Confirm, Modal, useAction } from './ui.jsx';
 
 export default function LineupEditor({ match, onClose }) {
   const { data } = useSite();
@@ -12,6 +12,7 @@ export default function LineupEditor({ match, onClose }) {
   const [L, setL] = useState(null);
   const [slot, setSlot] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [askRemove, setAskRemove] = useState(false);
 
   // The public site data hides lineups that aren't released yet, so load the full match.
   useEffect(() => {
@@ -56,6 +57,16 @@ export default function LineupEditor({ match, onClose }) {
     try {
       await act(() => api(`/matches/${match.id}/lineup`, { method: 'PUT', body: { ...L, published } }),
         published ? 'Lineup released on the website' : L.published ? 'Lineup hidden from the website' : 'Lineup saved (not public yet)');
+      onClose();
+    } catch { /* toasted */ }
+    setBusy(false);
+  };
+
+  const removeLineup = async () => {
+    setAskRemove(false);
+    setBusy(true);
+    try {
+      await act(() => api(`/matches/${match.id}/lineup`, { method: 'DELETE' }), 'Lineup removed — the match is still there');
       onClose();
     } catch { /* toasted */ }
     setBusy(false);
@@ -131,6 +142,9 @@ export default function LineupEditor({ match, onClose }) {
         </div>
 
         <div className="row-end lineup-ed__foot">
+          {(match.lineup || L.published || picked > 0) && (
+            <button type="button" className="btn btn--ghost lineup-ed__remove" disabled={busy} onClick={() => setAskRemove(true)}>Remove lineup</button>
+          )}
           <button type="button" className="btn btn--ghost" onClick={onClose}>Cancel</button>
           {L.published && <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => save(false)}>Hide from website</button>}
           {!L.published && <button type="button" className="btn btn--ghost" disabled={busy} onClick={() => save(false)}>Save draft</button>}
@@ -139,6 +153,10 @@ export default function LineupEditor({ match, onClose }) {
           </button>
         </div>
       </div>
+      {askRemove && (
+        <Confirm text={`Remove the lineup for ${match.home ? 'vs' : '@'} ${match.opponent}? It disappears from the website. The match itself stays.`}
+          onYes={removeLineup} onNo={() => setAskRemove(false)} />
+      )}
     </Modal>
   );
 }

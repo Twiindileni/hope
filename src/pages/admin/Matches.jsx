@@ -118,7 +118,7 @@ export default function Matches() {
                   {m.lineup?.published ? '✓ Lineup' : 'Lineup'}
                 </button>
                 <button className="btn btn--sm btn--ghost" onClick={() => setEdit(m)}>Edit</button>
-                <button className="btn btn--sm btn--ghost" onClick={() => setDel(m)}>Delete</button>
+                <button className="btn btn--sm btn--ghost match-del" onClick={() => setDel(m)} title="Delete the whole match">Delete match</button>
               </span>
             </div>
           ))}
@@ -129,7 +129,7 @@ export default function Matches() {
       {edit && <MatchForm initial={edit} teams={data.teams || []} onClose={() => setEdit(null)} />}
       {del && (
         <Confirm
-          text={`Delete the match against ${del.opponent}? This can't be undone.`}
+          text={`Delete the whole match against ${del.opponent} (fixture, score and lineup)? This can't be undone. To take only the lineup down, open Lineup → Remove lineup instead.`}
           onNo={() => setDel(null)}
           onYes={async () => { await act(() => api(`/matches/${del.id}`, { method: 'DELETE' }), 'Match deleted'); setDel(null); }}
         />

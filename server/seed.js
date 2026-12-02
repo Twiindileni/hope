@@ -152,7 +152,7 @@ export const newPlayersDec2026 = [
 seedPlayers.push(...newPlayersDec2026);
 for (const p of seedPlayers) if (p.id !== 'p16') p.captain = false;
 
-export const SEED_VERSION = 12;
+export const SEED_VERSION = 13;
 
 export const seed = {
   version: SEED_VERSION,

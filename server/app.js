@@ -294,6 +294,13 @@ function cleanLineup(l = {}, prev = {}) {
     publishedAt: published ? (prev.published ? prev.publishedAt || l.publishedAt || '' : new Date().toISOString()) : '',
   };
 }
+app.delete('/api/matches/:id/lineup', auth, (req, res) => {
+  const m = db.get().matches.find((x) => x.id === req.params.id);
+  if (!m) return res.status(404).json({ error: 'Match not found' });
+  delete m.lineup;
+  db.save();
+  res.json({ ok: true });
+});
 app.put('/api/matches/:id/lineup', auth, (req, res) => {
   const m = db.get().matches.find((x) => x.id === req.params.id);
   if (!m) return res.status(404).json({ error: 'Match not found' });
