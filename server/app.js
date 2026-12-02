@@ -199,7 +199,7 @@ crud('players', 'p', {
   sanitize: (p) => ({
     firstName: str(p.firstName), lastName: str(p.lastName), number: num(p.number),
     position: ['Goalkeeper', 'Defender', 'Midfielder', 'Forward'].includes(p.position) ? p.position : 'Midfielder',
-    photo: str(p.photo), captain: !!p.captain, nationality: str(p.nationality),
+    photo: str(p.photo), cutout: str(p.cutout), captain: !!p.captain, nationality: str(p.nationality),
     appearances: num(p.appearances), goals: num(p.goals), assists: num(p.assists), cleanSheets: num(p.cleanSheets),
     bio: str(p.bio),
   }),

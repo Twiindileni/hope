@@ -209,6 +209,13 @@ function migrate(s) {
       s.players.push(structuredClone(np));
     }
   }
+  if (v < 11) {
+    // Cut-out photos (no background) for the lineup graphics — only for players still using their original photo.
+    for (const p of s.players) {
+      const m = /^\/images\/players\/(p\d\d)\.jpg$/.exec(p.photo || '');
+      if (m && !p.cutout && Number(m[1].slice(1)) <= 17) p.cutout = `/images/players/cut/${m[1]}.webp`;
+    }
+  }
   s.version = SEED_VERSION;
 }
 

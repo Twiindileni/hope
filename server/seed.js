@@ -15,6 +15,7 @@ export const seedPlayers = positions.map((position, i) => ({
   number: numbers[i],
   position,
   photo: `/images/players/p${String(i + 1).padStart(2, '0')}.jpg`,
+  cutout: `/images/players/cut/p${String(i + 1).padStart(2, '0')}.webp`,
   captain: i === 0,
   nationality: 'Namibia',
   appearances: 0,
@@ -141,7 +142,7 @@ export const seedManagement = [
 
 // Named players added 2 Dec 2026 (position can be changed in Admin → Players).
 const named = (id, firstName, lastName, number, extra = {}) => ({
-  id, firstName, lastName, number, position: 'Midfielder', photo: `/images/players/${id}.jpg`, captain: false,
+  id, firstName, lastName, number, position: 'Midfielder', photo: `/images/players/${id}.jpg`, cutout: `/images/players/cut/${id}.webp`, captain: false,
   nationality: 'Namibia', appearances: 0, goals: 0, assists: 0, cleanSheets: 0, bio: '', ...extra,
 });
 export const newPlayersDec2026 = [
@@ -151,7 +152,7 @@ export const newPlayersDec2026 = [
 seedPlayers.push(...newPlayersDec2026);
 for (const p of seedPlayers) if (p.id !== 'p16') p.captain = false;
 
-export const SEED_VERSION = 10;
+export const SEED_VERSION = 11;
 
 export const seed = {
   version: SEED_VERSION,

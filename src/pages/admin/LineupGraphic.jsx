@@ -665,10 +665,17 @@ export default function LineupGraphic() {
   const captainId = lineup.captain || starters.find((s) => s.p?.captain)?.p.id || '';
 
   // featured image choices: the transparent cut-outs from the photo shoot, then every player's photo
-  const cutouts = [...new Set([...(data.content.slides || []).map((x) => x.image), '/images/hero-player.png'].filter((x) => /hero-player/.test(x || '')))];
-  const captainPhoto = byId[captainId]?.photo || starters.find((x) => x.p?.photo)?.p.photo || '';
-  const featureSrc = feature || cutouts[0] || captainPhoto;
-  const featureCutout = /\.(png|webp)$/i.test(featureSrc) && cutouts.includes(featureSrc);
+  // (starting XI first, then the reserves, then everyone else, then the photo-shoot cut-outs)
+  const inXI = new Set(starters.map((x) => x.p?.id).filter(Boolean));
+  const ordered = [...players].sort((a, b) => (inXI.has(b.id) - inXI.has(a.id)) || (bench.includes(b) - bench.includes(a)) || a.number - b.number);
+  const playerCutouts = ordered.filter((p) => p.cutout).map((p) => ({ src: p.cutout, title: `${displayName(p, 'shirt')} (cut-out)`, cut: true }));
+  const shoot = [...new Set([...(data.content.slides || []).map((x) => x.image), '/images/hero-player.png'].filter((x) => /hero-player/.test(x || '')))]
+    .map((src) => ({ src, title: 'Photo-shoot cut-out', cut: true }));
+  const photos = ordered.filter((p) => p.photo).map((p) => ({ src: p.photo, title: `${displayName(p, 'shirt')} (photo)`, cut: false }));
+  const choices = [...playerCutouts, ...shoot, ...photos];
+  const captain = byId[captainId];
+  const featureSrc = feature || captain?.cutout || playerCutouts[0]?.src || shoot[0]?.src || captain?.photo || '';
+  const featureCutout = !!choices.find((c) => c.src === featureSrc)?.cut;
   const pickDesign = (d) => {
     setDesign(d);
     if (d !== 'pitch' && nameStyle === 'shirt') setNameStyle('last');
@@ -769,9 +776,9 @@ export default function LineupGraphic() {
               <>
                 <span className="field__label lg-mt lg-block">Featured player</span>
                 <div className="lg-thumbs">
-                  {[...cutouts, ...players.filter((p) => p.photo).map((p) => p.photo)].map((src) => (
-                    <button key={src} className={featureSrc === src ? 'is-on' : ''} onClick={() => setFeature(src)} title={cutouts.includes(src) ? 'Cut-out (no background)' : players.find((p) => p.photo === src)?.lastName}>
-                      <img src={src} alt="" loading="lazy" />{cutouts.includes(src) && <em>cut-out</em>}
+                  {choices.map((c) => (
+                    <button key={c.src} className={`${featureSrc === c.src ? 'is-on' : ''} ${c.cut ? 'is-cut' : ''}`} onClick={() => setFeature(c.src)} title={c.title}>
+                      <img src={c.src} alt="" loading="lazy" />{c.cut && <em>cut-out</em>}
                     </button>
                   ))}
                 </div>

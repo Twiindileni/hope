@@ -24,6 +24,10 @@ function PlayerForm({ initial, onClose }) {
         <div className="player-form__photo">
           <ImageInput value={p.photo} onChange={set('photo')} />
           <small className="muted">Portrait photos work best (3:4).</small>
+          <div className="player-form__cut">
+            <ImageInput value={p.cutout || ''} onChange={set('cutout')} />
+            <small className="muted">Cut-out (optional): a PNG/WebP with no background, used on the lineup graphics.</small>
+          </div>
         </div>
         <div className="form-grid">
           <Field label="First name"><input className="input" value={p.firstName} onChange={set('firstName')} required /></Field>
