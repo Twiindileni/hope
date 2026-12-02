@@ -5,7 +5,7 @@ import { api } from '../../lib/api.js';
 import { useSite } from '../../lib/SiteContext.jsx';
 import { fmtDate } from '../../lib/format.js';
 import { FORMATION_NAMES, autoFill, emptyLineup, formationSlots, shirtName } from '../../lib/lineup.js';
-import { PageHead, Confirm, useAction, useToast } from './ui.jsx';
+import { PageHead, Confirm, Modal, useAction, useToast } from './ui.jsx';
 import '../../styles/tactics.css';
 
 /* =====================================================================
@@ -65,7 +65,16 @@ function ToolIcon({ kind }) {
 }
 
 /* ---------------- board helpers ---------------- */
-function newBoard(name = 'New tactic') {
+const DEFAULT_NAME = 'New tactic';
+const DRAFT_KEY = 'hopefc:tactics-draft';
+function readDraft() {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
+    return d?.board?.frames?.length && d?.board?.tokens ? d : null;
+  } catch { return null; }
+}
+
+function newBoard(name = DEFAULT_NAME) {
   return {
     name, matchId: '', notes: '', view: 'full', zones: false,
     tokens: [{ id: 'ball', type: 'ball', num: '', label: '', note: '', playerId: '', gk: false }],
@@ -404,8 +413,11 @@ export default function Tactics() {
   const [fullMatches, setFullMatches] = useState([]);
   // a new board starts with our best XI in a 4-3-3 so the manager can get going straight away
   const freshBoard = () => placeTeam(newBoard(), 'home', '4-3-3', autoFill({ ...emptyLineup(), formation: '4-3-3' }, players).starters, byId);
-  const [board, setBoard] = useState(freshBoard);
-  const [dirty, setDirty] = useState(false);
+  // Unsaved work is kept in this browser, so a board survives closing the tab until the next session.
+  const [draft] = useState(readDraft);
+  const [board, setBoard] = useState(() => draft?.board || freshBoard());
+  const [dirty, setDirty] = useState(!!draft);
+  const [askSave, setAskSave] = useState(null); // { name, asNew } while the "Save tactic" dialog is open
   const [frameIdx, setFrameIdx] = useState(0);
   const [tool, setTool] = useState('move');
   const [color, setColor] = useState(COLORS[0]);
@@ -468,13 +480,22 @@ export default function Tactics() {
     const b = list.find((x) => x.id === id);
     if (b) load(b);
   };
-  const save = async () => {
+  // A board that has never been saved (or still has the default name) asks for a name first.
+  const save = () => {
+    if (!board.id || !board.name.trim() || board.name === DEFAULT_NAME) setAskSave({ name: board.name === DEFAULT_NAME ? '' : board.name, asNew: false });
+    else doSave(board.name, false);
+  };
+  const saveAs = () => setAskSave({ name: board.id ? `${board.name} (v2)` : (board.name === DEFAULT_NAME ? '' : board.name), asNew: true });
+  const doSave = async (name, asNew) => {
+    name = name.trim() || DEFAULT_NAME;
+    setAskSave(null);
     setBusy(true);
     try {
-      const saved = await act(() => (board.id
-        ? api(`/tactics/${board.id}`, { method: 'PUT', body: board })
-        : api('/tactics', { method: 'POST', body: board })), 'Tactic saved');
-      setBoard((b) => ({ ...b, id: saved.id, updatedAt: saved.updatedAt }));
+      const body = { ...board, name };
+      const saved = await act(() => (board.id && !asNew
+        ? api(`/tactics/${board.id}`, { method: 'PUT', body })
+        : api('/tactics', { method: 'POST', body })), `“${name}” saved`);
+      setBoard((b) => ({ ...b, name, id: saved.id, updatedAt: saved.updatedAt }));
       setList((l) => [saved, ...(l || []).filter((x) => x.id !== saved.id)]);
       setDirty(false);
     } catch { /* toasted */ }
@@ -663,6 +684,17 @@ export default function Tactics() {
     return () => window.removeEventListener('keydown', k);
   });
 
+  // keep a copy of unsaved work in this browser; clear it once the board is saved
+  useEffect(() => {
+    try {
+      if (dirty) localStorage.setItem(DRAFT_KEY, JSON.stringify({ board, at: Date.now() }));
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch { /* storage unavailable */ }
+  }, [board, dirty]);
+  useEffect(() => {
+    if (draft) toast(`Welcome back — your unsaved board “${draft.board.name}” was restored. Press Save to keep it.`);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // warn before closing the tab with unsaved work
   useEffect(() => {
     if (!dirty) return undefined;
@@ -708,11 +740,12 @@ export default function Tactics() {
       <PageHead title="Tactics Board" sub="Set up the team, draw passes and runs, add steps and press Play to show players exactly what you want.">
         <select className="input input--sm tb-open" value={board.id || ''} onChange={(e) => open(e.target.value)} aria-label="Open a saved tactic">
           <option value="">{board.id ? '+ New tactic' : list?.length ? 'Saved tactics…' : 'No saved tactics yet'}</option>
-          {sortedList.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          {sortedList.map((b) => <option key={b.id} value={b.id}>{b.name}{b.updatedAt ? ` · ${fmtDate(b.updatedAt)}` : ''}</option>)}
         </select>
         <button className="btn btn--sm btn--ghost" onClick={() => open('')}>New</button>
         <button className="btn btn--sm btn--ghost" onClick={duplicate}>Duplicate</button>
         <button className="btn btn--sm btn--ghost" onClick={() => setAskDelete(true)}>Delete</button>
+        <button className="btn btn--sm btn--ghost" onClick={saveAs} disabled={busy} title="Save a copy under a new name">Save as…</button>
         <button className="btn btn--primary" onClick={save} disabled={busy}>{busy ? 'Saving…' : dirty || !board.id ? 'Save tactic' : 'Saved ✓'}</button>
       </PageHead>
 
@@ -912,6 +945,23 @@ export default function Tactics() {
           </div>
         </aside>
       </div>
+
+      {askSave && (
+        <Modal title={askSave.asNew ? 'Save as a new tactic' : 'Save tactic'} onClose={() => setAskSave(null)}>
+          <form onSubmit={(e) => { e.preventDefault(); doSave(askSave.name, askSave.asNew); }}>
+            <label className="field">
+              <span className="field__label">Give this tactic a name</span>
+              <input className="input" autoFocus value={askSave.name} maxLength={80} placeholder="e.g. Professor – 4-3-3 high press"
+                onChange={(e) => setAskSave((a) => ({ ...a, name: e.target.value }))} />
+            </label>
+            <p className="muted small">Open it again any time from <b>Saved tactics</b> at the top of this page — on any computer or phone you log in on.</p>
+            <div className="row-end" style={{ marginTop: 18 }}>
+              <button type="button" className="btn btn--ghost" onClick={() => setAskSave(null)}>Cancel</button>
+              <button type="submit" className="btn btn--primary" disabled={!askSave.name.trim()}>Save</button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {askDelete && (
         <Confirm text={board.id ? `Delete “${board.name}”? This can’t be undone.` : 'Clear this unsaved board?'} onYes={remove} onNo={() => setAskDelete(false)} />
