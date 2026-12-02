@@ -376,11 +376,48 @@ function benchRow(ctx, p, img, x, y, w, h, nameStyle) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Line icons for the poster tabs (24×24, drawn with the button's text colour). */
+const ICONS = {
+  lineup: (
+    <>
+      <rect x="3.5" y="2.5" width="17" height="19" rx="2" />
+      <path d="M3.5 12h17" /><circle cx="12" cy="12" r="2.6" />
+      <path d="M8.5 2.5v3.2h7V2.5M8.5 21.5v-3.2h7v3.2" />
+    </>
+  ),
+  fixtures: (
+    <>
+      <rect x="3" y="4.5" width="18" height="16.5" rx="2.2" />
+      <path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
+      <path d="M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2" />
+    </>
+  ),
+  result: (
+    <>
+      <path d="M7 3.5h10v5.5a5 5 0 0 1-10 0z" />
+      <path d="M7 5.5H4.5v1.5a3 3 0 0 0 3 3M17 5.5h2.5v1.5a3 3 0 0 1-3 3" />
+      <path d="M12 14v3.5M8.5 21h7M9.5 21l.6-3.5h3.8l.6 3.5" />
+    </>
+  ),
+  birthday: (
+    <>
+      <path d="M4 21.5h16M5 21.5v-7.5a1.5 1.5 0 0 1 1.5-1.5h11a1.5 1.5 0 0 1 1.5 1.5v7.5" />
+      <path d="M5 16.2c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0" />
+      <path d="M8 12.5V9.5M12 12.5V9.5M16 12.5V9.5" />
+      <path d="M8 6.8c-.8-.7-.8-1.6 0-2.8.8 1.2.8 2.1 0 2.8zM12 6.8c-.8-.7-.8-1.6 0-2.8.8 1.2.8 2.1 0 2.8zM16 6.8c-.8-.7-.8-1.6 0-2.8.8 1.2.8 2.1 0 2.8z" />
+    </>
+  ),
+};
+const KindIcon = ({ kind }) => (
+  <svg className="lg-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {ICONS[kind]}
+  </svg>
+);
 const KINDS = [
-  ['lineup', 'Lineup', '⚽'],
-  ['fixtures', 'Fixtures', '📅'],
-  ['result', 'Result', '🏁'],
-  ['birthday', 'Birthday', '🎂'],
+  ['lineup', 'Lineup'],
+  ['fixtures', 'Fixtures'],
+  ['result', 'Result'],
+  ['birthday', 'Birthday'],
 ];
 const TITLE_CHIPS = {
   lineup: ['Starting XI', 'Matchday XI', 'Team News', 'Our XI'],
@@ -572,7 +609,7 @@ export default function LineupGraphic() {
   const resLabel = (m) => `${m.home ? 'vs' : '@'} ${m.opponent} · ${m.hopeScore}–${m.oppScore} · ${dayMonth(m.date)}`;
   const bdayText = (p) => {
     const d = daysToBirthday(p);
-    return d === 0 ? ' · 🎂 today!' : d === 1 ? ' · tomorrow' : d < 8 ? ` · in ${d} days` : p.birthday ? ` · ${dayMonth(`2000-${p.birthday.slice(5, 10)}T12:00:00`)}` : '';
+    return d === 0 ? ' · today!' : d === 1 ? ' · tomorrow' : d < 8 ? ` · in ${d} days` : p.birthday ? ` · ${dayMonth(`2000-${p.birthday.slice(5, 10)}T12:00:00`)}` : '';
   };
 
   return (
@@ -583,9 +620,9 @@ export default function LineupGraphic() {
       </PageHead>
 
       <div className="lg-kinds" role="tablist">
-        {KINDS.map(([k, l, ic]) => (
+        {KINDS.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? 'is-on' : ''} onClick={() => setKind(k)}>
-            <span aria-hidden="true">{ic}</span> {l}
+            <KindIcon kind={k} /> {l}
           </button>
         ))}
       </div>

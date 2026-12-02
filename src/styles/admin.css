@@ -367,3 +367,4 @@ a.stat:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgba(0
 .lg-kinds button:hover { transform: translateY(-1px); }
 .lg-kinds button.is-on { background: var(--red, #d0102b); border-color: var(--red, #d0102b); color: #fff; box-shadow: 0 10px 24px -12px rgba(208,16,43,.8); }
 .lg-list { display: grid; gap: 10px; max-height: 260px; overflow-y: auto; }
+.lg-ico { flex: none; }
