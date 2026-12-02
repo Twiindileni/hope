@@ -184,9 +184,11 @@ function badge(ctx, cx, cy, r, text, fill, color) {
   ctx.restore();
   ctx.lineWidth = Math.max(2, r * 0.14); ctx.strokeStyle = '#fff';
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  ctx.save();
   ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   fitFont(ctx, text, r * 1.5, Math.round(r * 1.15), 400, DISPLAY);
   ctx.fillText(text, cx, cy + r * 0.06);
+  ctx.restore();
 }
 
 function drawPlayer(ctx, { p, img, cx, cy, r, name, captain, maxPill }) {
@@ -225,6 +227,236 @@ function matchLine(match) {
   return [day, time, match.venue].filter(Boolean).join('  ·  ').toUpperCase();
 }
 
+/** Wrap words into lines no wider than maxW (font must already be set). */
+function wrapLines(ctx, text, maxW, sep = ' ') {
+  const words = text.split(sep); const lines = []; let line = '';
+  for (const w of words) {
+    const t = line ? `${line}${sep}${w}` : w;
+    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** The featured player: a transparent cut-out stands on the floor; a normal photo fills the box. */
+function drawFeature(ctx, img, x, y, w, h, cutout) {
+  if (!img) return;
+  if (cutout) {
+    const s = Math.min((h * 0.96) / img.height, (w * 1.15) / img.width);
+    const dw = img.width * s; const dh = img.height * s;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 50; ctx.shadowOffsetX = -10;
+    ctx.drawImage(img, x + (w - dw) / 2, y + h - dh, dw, dh);
+    ctx.restore();
+  } else {
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    drawCover(ctx, img, x, y, w, h, 0.02);
+    ctx.restore();
+  }
+}
+
+function subsText(bench, style) {
+  return bench.map((p) => displayName(p, style === 'shirt' ? 'last' : style).toUpperCase().replace(/ /g, '\u00a0')).join(', ');
+}
+
+/* "Split": photo on the left, white panel with the XI on the right */
+function drawSplit(ctx, W, H, o, im) {
+  const story = o.format === 'story';
+  const split = Math.round(W * (story ? 0.44 : 0.46));
+  // left: photo
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, C.red); g.addColorStop(1, C.deep);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, split, H);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, split, H); ctx.clip();
+  ctx.globalAlpha = 0.08; ctx.strokeStyle = '#fff'; ctx.lineWidth = 12;
+  for (let i = -H; i < split + H; i += 44) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i - H * 0.6, H); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  drawFeature(ctx, im.feature, o.featureCutout ? -split * 0.1 : 0, o.featureCutout ? H * 0.06 : 0, o.featureCutout ? split * 1.2 : split, o.featureCutout ? H * 0.94 : H, o.featureCutout);
+  const fade = ctx.createLinearGradient(0, H * 0.7, 0, H);
+  fade.addColorStop(0, 'rgba(90,4,16,0)'); fade.addColorStop(1, 'rgba(90,4,16,0.55)');
+  ctx.fillStyle = fade; ctx.fillRect(0, H * 0.7, split, H * 0.3);
+  ctx.restore();
+  // big outlined club word along the photo edge
+  ctx.save();
+  ctx.translate(split - 18, H - 40); ctx.rotate(-Math.PI / 2);
+  ctx.font = `${story ? 64 : 54}px ${DISPLAY}`; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  spaced(ctx, o.clubShort.toUpperCase(), 0, 0, 6, 'left');
+  ctx.restore();
+
+  // right: white panel
+  ctx.fillStyle = '#fff'; ctx.fillRect(split, 0, W - split, H);
+  ctx.fillStyle = '#f3efef'; ctx.fillRect(split, 0, 10, H);
+  const px = split + (story ? 64 : 56); const pr = W - (story ? 56 : 44);
+  // logo box (top right)
+  const lb = story ? 104 : 86; const bw = lb * 2 + 56; const bx = pr - bw; const by = story ? 80 : 44;
+  ctx.fillStyle = C.red; roundRect(ctx, bx, by, bw, lb + 20, 8); ctx.fill();
+  const hopeHome = !o.match || o.match.home;
+  const L = hopeHome ? [im.crest, o.clubShort] : [im.opp, o.match?.opponent || ''];
+  const R = hopeHome ? [im.opp, o.match?.opponent || ''] : [im.crest, o.clubShort];
+  teamLogo(ctx, L[0], L[1], bx + 10, by + 10, lb);
+  if (o.match) {
+    teamLogo(ctx, R[0], R[1], bx + bw - lb - 10, by + 10, lb);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${lb * 0.3}px ${DISPLAY}`;
+    ctx.fillText('V', bx + bw / 2, by + 10 + lb / 2); ctx.textBaseline = 'alphabetic';
+  }
+  // title + match line
+  ctx.textAlign = 'left'; ctx.fillStyle = C.red;
+  fitFont(ctx, o.title.toUpperCase(), bx - px - 24 - 3 * o.title.length, story ? 30 : 25, 700, BODY);
+  spaced(ctx, o.title.toUpperCase(), px, by + 34, 3, 'left');
+  ctx.fillStyle = '#6e6a70';
+  const ml = o.match ? `${o.match.home ? 'VS' : '@'} ${o.match.opponent}`.toUpperCase() : (o.league || '').toUpperCase();
+  fitFont(ctx, ml, bx - px - 16, story ? 21 : 18, 600, BODY);
+  ctx.fillText(ml, px, by + (story ? 70 : 62));
+  // date · time · venue on its own line under the logos, full panel width
+  const dl = matchLine(o.match);
+  const dy = by + lb + 20 + (story ? 46 : 38);
+  if (dl) {
+    ctx.fillStyle = '#6e6a70';
+    fitFont(ctx, dl, pr - px, story ? 20 : 17, 600, BODY);
+    ctx.fillText(dl, px, dy);
+    ctx.fillStyle = C.red; ctx.fillRect(px, dy + 14, 54, 4);
+  }
+
+  // starting XI list
+  const subs = o.showBench && o.bench.length ? subsText(o.bench, o.nameStyle) : '';
+  const footH = story ? 130 : 100;
+  const subsSize = story ? 24 : 19;
+  ctx.font = `500 ${subsSize}px ${BODY}`;
+  const subLines = subs ? wrapLines(ctx, subs, pr - px, ', ') : [];
+  const subsH = subs ? subsSize * 1.45 * subLines.length + (story ? 64 : 50) : 0;
+  const listTop = by + lb + 20 + (story ? 84 : 64);
+  const listH = H - footH - subsH - listTop - (story ? 30 : 16);
+  const rowH = listH / Math.max(1, o.starters.length);
+  const numW = story ? 54 : 44;
+  o.starters.forEach((st, i) => {
+    const y = listTop + rowH * (i + 1) - rowH * 0.14;
+    const name = st.p ? displayName(st.p, o.nameStyle).toUpperCase() : 'TBC';
+    ctx.fillStyle = '#8a858b'; ctx.textAlign = 'right';
+    ctx.font = `500 ${Math.round(rowH * 0.26)}px ${BODY}`;
+    ctx.fillText(st.p?.number ?? '', px + numW - 14, y - rowH * 0.5);
+    ctx.textAlign = 'left'; ctx.fillStyle = C.red;
+    fitFont(ctx, name, pr - px - numW - (st.p?.id === o.captainId ? rowH * 0.7 : 0), Math.round(rowH * 0.9), 400, DISPLAY);
+    ctx.fillText(name, px + numW, y);
+    if (st.p && st.p.id === o.captainId) {
+      const tw = ctx.measureText(name).width;
+      badge(ctx, px + numW + tw + rowH * 0.36, y - rowH * 0.5, rowH * 0.22, 'C', C.gold, C.ink);
+    }
+  });
+  // subs
+  if (subs) {
+    let y = listTop + listH + (story ? 70 : 54);
+    ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.font = `700 ${story ? 22 : 17}px ${BODY}`;
+    spaced(ctx, 'RESERVES', px, y - subsSize * 1.6, 3, 'left');
+    ctx.fillStyle = C.red; ctx.font = `500 ${subsSize}px ${BODY}`;
+    subLines.forEach((line, i) => { ctx.fillText(line + (i < subLines.length - 1 ? ',' : ''), px, y); y += subsSize * 1.45; });
+  }
+  // footer logos (bottom right) + hashtag
+  const fl = story ? 78 : 60; const fy = H - footH / 2 - fl / 2;
+  let fx = pr - fl;
+  for (const img of [im.fnb, im.wsl]) { if (img) { drawContain(ctx, img, fx, fy, fl, fl); fx -= fl + 16; } }
+  ctx.fillStyle = C.ink; ctx.textAlign = 'left';
+  fitFont(ctx, o.footer || '', fx - px, story ? 28 : 22, 700, BODY);
+  ctx.fillText(o.footer || '', px, fy + fl / 2 + 8);
+}
+
+/* "Spotlight": all red, big names on the left, the player on the right */
+function drawSpotlight(ctx, W, H, o, im) {
+  const story = o.format === 'story';
+  const g = ctx.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, C.red2 || '#e3172f'); g.addColorStop(0.6, C.red); g.addColorStop(1, C.deep);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W * 0.72, H * 0.45, 20, W * 0.72, H * 0.45, W * 0.7);
+  glow.addColorStop(0, 'rgba(255,255,255,0.20)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+
+  // the player (right side)
+  const fx = W * 0.4; const fw = W - fx;
+  if (o.featureCutout) drawFeature(ctx, im.feature, fx - fw * 0.05, H * 0.08, fw * 1.1, H * (story ? 0.8 : 0.86), true);
+  else {
+    drawFeature(ctx, im.feature, fx, 0, fw, H, false);
+    const f = ctx.createLinearGradient(fx, 0, fx + fw * 0.55, 0);
+    f.addColorStop(0, C.red); f.addColorStop(1, 'rgba(208,16,43,0)');
+    ctx.fillStyle = f; ctx.fillRect(fx - 1, 0, fw * 0.55 + 1, H);
+  }
+  const bottomFade = ctx.createLinearGradient(0, H * 0.72, 0, H);
+  bottomFade.addColorStop(0, 'rgba(154,10,29,0)'); bottomFade.addColorStop(1, 'rgba(90,4,16,0.75)');
+  ctx.fillStyle = bottomFade; ctx.fillRect(0, H * 0.72, W, H * 0.28);
+
+  // top: competition + title (left), league logo (right)
+  const top = story ? 96 : 52; const x0 = story ? 60 : 50;
+  if (im.wsl) drawContain(ctx, im.wsl, W - (story ? 150 : 120), top - 14, story ? 92 : 76, story ? 92 : 76);
+  ctx.textAlign = 'left'; ctx.fillStyle = C.gold;
+  const comp = (o.match?.competition || o.league || '').toUpperCase();
+  fitFont(ctx, comp, W * 0.62, story ? 21 : 17, 600, BODY);
+  spaced(ctx, comp, x0, top + 6, 2.5, 'left');
+  ctx.fillStyle = '#fff';
+  fitFont(ctx, o.title.toUpperCase(), W * 0.62, story ? 40 : 32, 700, BODY);
+  spaced(ctx, o.title.toUpperCase(), x0, top + (story ? 56 : 46), 4, 'left');
+
+  // list: NAME then number, right-aligned to a column
+  const subs = o.showBench && o.bench.length ? subsText(o.bench, o.nameStyle) : '';
+  const colR = W * (story ? 0.56 : 0.54);
+  const subsSize = story ? 23 : 18;
+  ctx.font = `600 ${subsSize}px ${BODY}`;
+  const subLines = subs ? wrapLines(ctx, subs, colR - x0 - 10, ', ') : [];
+  const footH = story ? 210 : 150;
+  const subsH = subs ? subsSize * 1.4 * subLines.length + (story ? 70 : 52) : 0;
+  const areaTop = top + (story ? 110 : 80);
+  const listH = H - footH - subsH - areaTop;
+  const rowH = Math.min(listH / Math.max(1, o.starters.length), story ? 112 : 84);
+  const listTop = areaTop + Math.max(0, (listH - rowH * o.starters.length) / 2);
+  const numW = story ? 54 : 46;
+  o.starters.forEach((st, i) => {
+    const y = listTop + rowH * (i + 1) - rowH * 0.12;
+    const name = st.p ? displayName(st.p, o.nameStyle).toUpperCase() : 'TBC';
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+    ctx.font = `500 ${Math.round(rowH * 0.3)}px ${BODY}`;
+    ctx.fillText(st.p?.number ?? '', colR - numW + 8, y - rowH * 0.08);
+    ctx.textAlign = 'right';
+    fitFont(ctx, name, colR - numW - x0, Math.round(rowH * 0.92), 400, DISPLAY);
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 3;
+    ctx.fillText(name, colR - numW, y);
+    ctx.restore();
+    if (st.p && st.p.id === o.captainId) {
+      const tw = ctx.measureText(name).width;
+      badge(ctx, colR - numW - tw - rowH * 0.3, y - rowH * 0.42, rowH * 0.2, 'C', C.gold, C.ink);
+    }
+  });
+  if (subs) {
+    let y = listTop + rowH * o.starters.length + (story ? 70 : 52);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `${story ? 36 : 30}px ${DISPLAY}`;
+    ctx.fillText('RESERVES', x0, y - subsSize * 1.1);
+    ctx.font = `600 ${subsSize}px ${BODY}`; ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    subLines.forEach((line, i) => { ctx.fillText(line + (i < subLines.length - 1 ? ',' : ''), x0, y + 8); y += subsSize * 1.4; });
+  }
+
+  // bottom: home v away + date, sponsor + hashtag
+  const lb = story ? 100 : 80; const ly = H - footH / 2 - lb / 2 - (story ? 10 : 0);
+  const hopeHome = !o.match || o.match.home;
+  const A = hopeHome ? [im.crest, o.clubShort] : [im.opp, o.match?.opponent || ''];
+  const B = hopeHome ? [im.opp, o.match?.opponent || ''] : [im.crest, o.clubShort];
+  teamLogo(ctx, A[0], A[1], x0, ly, lb);
+  let tx = x0 + lb + 14;
+  if (o.match) {
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `${lb * 0.32}px ${DISPLAY}`;
+    ctx.fillText('V', tx + 14, ly + lb * 0.62);
+    teamLogo(ctx, B[0], B[1], tx + 42, ly, lb);
+    tx += 42 + lb + 22;
+  }
+  const dl = matchLine(o.match);
+  ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  if (dl) {
+    const lines = dl.split('  ·  ');
+    ctx.font = `600 ${story ? 20 : 16}px ${BODY}`;
+    lines.slice(0, 3).forEach((l, i) => { fitFont(ctx, l, W * 0.62 - tx, story ? 20 : 16, i ? 500 : 700, BODY); ctx.fillText(l, tx, ly + lb * 0.3 + i * (story ? 28 : 23)); });
+  }
+  const fl = story ? 90 : 70;
+  if (im.fnb) drawContain(ctx, im.fnb, W - fl - 40, H - footH / 2 - fl / 2 - (story ? 10 : 0), fl, fl);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#fff';
+  fitFont(ctx, o.footer || '', W * 0.3, story ? 28 : 22, 700, BODY);
+  ctx.fillText(o.footer || '', W - fl - 56, H - footH / 2 + 8 - (story ? 10 : 0));
+}
+
 /* ---------- the whole graphic ---------- */
 async function renderGraphic(canvas, o) {
   const { w: W, h: H } = FORMATS[o.format];
@@ -232,8 +464,8 @@ async function renderGraphic(canvas, o) {
   const starters = o.starters; // [{ p, slot }]
   const bench = o.showBench ? o.bench : [];
 
-  const [crest, oppLogo, fnb, wsl, ...photos] = await Promise.all([
-    loadImg(CREST), loadImg(o.match?.opponentLogo), loadImg(FNB_LOGO), loadImg(WSL_LOGO),
+  const [crest, oppLogo, fnb, wsl, feature, ...photos] = await Promise.all([
+    loadImg(CREST), loadImg(o.match?.opponentLogo), loadImg(FNB_LOGO), loadImg(WSL_LOGO), loadImg(o.design !== 'pitch' ? o.feature : ''),
     ...[...starters.map((s) => s.p), ...bench].map((p) => loadImg(p?.photo)),
   ]);
   try { await Promise.all([document.fonts.load(`64px ${DISPLAY}`), document.fonts.load(`600 24px ${BODY}`), document.fonts.load(`400 24px ${BODY}`)]); } catch { /* use fallback fonts */ }
@@ -241,6 +473,11 @@ async function renderGraphic(canvas, o) {
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   ctx.textBaseline = 'alphabetic';
+  if (o.design === 'split' || o.design === 'spotlight') {
+    const im = { crest, opp: oppLogo, fnb, wsl, feature };
+    (o.design === 'split' ? drawSplit : drawSpotlight)(ctx, W, H, o, im);
+    return;
+  }
   drawBackground(ctx, W, H);
 
   /* header */
@@ -391,6 +628,8 @@ export default function LineupGraphic() {
   const [matches, setMatches] = useState(null);
   const [matchId, setMatchId] = useState('');
   const [format, setFormat] = useState('feed');
+  const [design, setDesign] = useState('pitch');
+  const [feature, setFeature] = useState(''); // image src of the featured player ('' = captain's photo)
   const [title, setTitle] = useState('Starting XI');
   const [showBench, setShowBench] = useState(true);
   const [nameStyle, setNameStyle] = useState('shirt');
@@ -425,7 +664,19 @@ export default function LineupGraphic() {
   const bench = lineup.bench.map((id) => byId[id]).filter(Boolean);
   const captainId = lineup.captain || starters.find((s) => s.p?.captain)?.p.id || '';
 
+  // featured image choices: the transparent cut-outs from the photo shoot, then every player's photo
+  const cutouts = [...new Set([...(data.content.slides || []).map((x) => x.image), '/images/hero-player.png'].filter((x) => /hero-player/.test(x || '')))];
+  const captainPhoto = byId[captainId]?.photo || starters.find((x) => x.p?.photo)?.p.photo || '';
+  const featureSrc = feature || cutouts[0] || captainPhoto;
+  const featureCutout = /\.(png|webp)$/i.test(featureSrc) && cutouts.includes(featureSrc);
+  const pickDesign = (d) => {
+    setDesign(d);
+    if (d !== 'pitch' && nameStyle === 'shirt') setNameStyle('last');
+    if (d === 'pitch' && nameStyle === 'last') setNameStyle('shirt');
+  };
+
   const opts = {
+    design, feature: featureSrc, featureCutout,
     format, title: title || 'Starting XI', showBench: showBench && bench.length > 0, nameStyle, footer,
     match, starters, bench, captainId,
     clubShort: data.content.shortName, clubName: data.content.clubName, league: data.content.league,
@@ -507,7 +758,26 @@ export default function LineupGraphic() {
 
           <div className="panel">
             <h3>Design</h3>
-            <span className="field__label">Size</span>
+            <div className="lg-designs">
+              {[['pitch', 'Pitch', 'Formation on a pitch'], ['split', 'Split', 'Photo + white panel'], ['spotlight', 'Spotlight', 'All red, big names']].map(([k, l, d]) => (
+                <button key={k} className={`lg-design lg-design--${k} ${design === k ? 'is-on' : ''}`} onClick={() => pickDesign(k)}>
+                  <i aria-hidden="true" /><b>{l}</b><small>{d}</small>
+                </button>
+              ))}
+            </div>
+            {design !== 'pitch' && (
+              <>
+                <span className="field__label lg-mt lg-block">Featured player</span>
+                <div className="lg-thumbs">
+                  {[...cutouts, ...players.filter((p) => p.photo).map((p) => p.photo)].map((src) => (
+                    <button key={src} className={featureSrc === src ? 'is-on' : ''} onClick={() => setFeature(src)} title={cutouts.includes(src) ? 'Cut-out (no background)' : players.find((p) => p.photo === src)?.lastName}>
+                      <img src={src} alt="" loading="lazy" />{cutouts.includes(src) && <em>cut-out</em>}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <span className="field__label lg-mt lg-block">Size</span>
             <div className="lg-seg">
               {Object.entries(FORMATS).map(([k, f]) => (
                 <button key={k} className={format === k ? 'is-on' : ''} onClick={() => setFormat(k)}>{f.label}</button>

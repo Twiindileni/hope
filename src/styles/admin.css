@@ -341,3 +341,19 @@ a.stat:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgba(0
 .lg-mt { margin-top: 14px; }
 .lg-block { display: block; }
 @media (max-width: 960px) { .lg-grid { grid-template-columns: 1fr; } .lg-preview { position: static; } }
+.lg-designs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lg-design { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px; border: 2px solid var(--bd, #e5e1e2); background: #fff; border-radius: 12px; cursor: pointer; font: inherit; text-align: left; transition: border-color .2s, transform .2s; }
+.lg-design:hover { transform: translateY(-2px); }
+.lg-design.is-on { border-color: var(--red, #d0102b); }
+.lg-design i { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 7px; margin-bottom: 6px; }
+.lg-design--pitch i { background: radial-gradient(circle at 50% 50%, transparent 18%, #fff 19%, #fff 21%, transparent 22%), linear-gradient(transparent 49%, #fff 49% 51%, transparent 51%), repeating-linear-gradient(#0ea532 0 12%, #0a9129 12% 24%); outline: 5px solid #b30d25; outline-offset: -5px; }
+.lg-design--split i { background: linear-gradient(90deg, #d0102b 0 46%, #fff 46%), repeating-linear-gradient(#fff 0 6%, #d0102b 6% 12%); background-blend-mode: normal; box-shadow: inset 0 0 0 1px #eee; }
+.lg-design--split i { background: linear-gradient(90deg, #d0102b 46%, transparent 46%), repeating-linear-gradient(transparent 0 7%, #d0102b 7% 11%, transparent 11% 14%) 58% 30% / 34% 60% no-repeat, #fff; }
+.lg-design--spotlight i { background: repeating-linear-gradient(transparent 0 7%, #fff 7% 11%, transparent 11% 14%) 12% 30% / 40% 60% no-repeat, radial-gradient(ellipse at 75% 60%, #ffb3bd 0 18%, transparent 19%), linear-gradient(135deg, #e3172f, #9a0a1d); }
+.lg-design b { font-size: .82rem; }
+.lg-design small { font-size: .68rem; color: var(--mut, #7d7984); line-height: 1.25; }
+.lg-thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; max-height: 210px; overflow-y: auto; padding: 2px; }
+.lg-thumbs button { position: relative; aspect-ratio: 3 / 4; padding: 0; border: 2px solid transparent; border-radius: 9px; overflow: hidden; cursor: pointer; background: linear-gradient(#d0102b, #9a0a1d); }
+.lg-thumbs button.is-on { border-color: var(--gold, #ffd400); box-shadow: 0 0 0 2px var(--red, #d0102b); }
+.lg-thumbs img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.lg-thumbs em { position: absolute; left: 0; right: 0; bottom: 0; font-size: .55rem; font-style: normal; font-weight: 700; color: #fff; background: rgba(0,0,0,.55); text-align: center; padding: 1px 0; text-transform: uppercase; letter-spacing: .05em; }
