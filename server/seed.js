@@ -139,7 +139,19 @@ export const seedManagement = [
   { id: 's04', name: 'Team Management', role: 'Management', photo: '/images/staff-03.jpg' },
 ];
 
-export const SEED_VERSION = 9;
+// Named players added 2 Dec 2026 (position can be changed in Admin → Players).
+const named = (id, firstName, lastName, number, extra = {}) => ({
+  id, firstName, lastName, number, position: 'Midfielder', photo: `/images/players/${id}.jpg`, captain: false,
+  nationality: 'Namibia', appearances: 0, goals: 0, assists: 0, cleanSheets: 0, bio: '', ...extra,
+});
+export const newPlayersDec2026 = [
+  named('p16', 'Rosalia "Roxen"', 'Nangombe', 9, { captain: true }),
+  named('p17', 'Laina "Maggie"', 'Rudolf', 17),
+];
+seedPlayers.push(...newPlayersDec2026);
+for (const p of seedPlayers) if (p.id !== 'p16') p.captain = false;
+
+export const SEED_VERSION = 10;
 
 export const seed = {
   version: SEED_VERSION,

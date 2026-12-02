@@ -11,7 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { Redis } from '@upstash/redis';
-import { seed, seedMatches, seedTeams, seedTable, seedPlayers, seedManagement, newGallery2026, newHeroSlides, SEED_VERSION } from './seed.js';
+import { seed, seedMatches, seedTeams, seedTable, seedPlayers, seedManagement, newPlayersDec2026, newGallery2026, newHeroSlides, SEED_VERSION } from './seed.js';
 
 // Vercel names these variables differently depending on how the database was
 // connected (and may add a custom prefix such as "STORAGE_"), so look for any of them.
@@ -199,6 +199,14 @@ function migrate(s) {
     }
     for (const hs of newHeroSlides) {
       if (!slides.some((x) => x.image === hs.image)) slides.push(structuredClone(hs));
+    }
+  }
+  if (v < 10) {
+    // Captain Rosalia "Roxen" Nangombe (#9) and Laina "Maggie" Rudolf (#17) — added only if not there yet.
+    for (const np of newPlayersDec2026) {
+      if (s.players.some((p) => p.id === np.id || p.photo === np.photo)) continue;
+      if (np.captain) for (const p of s.players) p.captain = false;
+      s.players.push(structuredClone(np));
     }
   }
   s.version = SEED_VERSION;
