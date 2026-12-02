@@ -216,6 +216,13 @@ function migrate(s) {
       if (m && !p.cutout && Number(m[1].slice(1)) <= 17) p.cutout = `/images/players/cut/${m[1]}.webp`;
     }
   }
+  if (v < 12) {
+    // Pamwe SC crest — fills the logo only where it is still empty.
+    const logo = '/images/teams/pamwe.png';
+    const t = (s.teams || []).find((x) => x.id === 't-pamwe' || /pamwe/i.test(x.name));
+    if (t && !t.logo) t.logo = logo;
+    for (const m of s.matches || []) if (/pamwe/i.test(m.opponent || '') && !m.opponentLogo) m.opponentLogo = logo;
+  }
   s.version = SEED_VERSION;
 }
 

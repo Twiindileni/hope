@@ -38,7 +38,7 @@ export const seedTeams = [
   T('t-arrows', 'Arrows Ladies FC', '/images/teams/arrows.png'),
   T('t-nampol', 'Khomas Nampol Ladies FC'),
   T('t-julinho', 'Millennium Julinho Ladies FC', '/images/teams/julinho.png'),
-  T('t-pamwe', 'Pamwe SC'),
+  T('t-pamwe', 'Pamwe SC', '/images/teams/pamwe.png'),
   T('t-angels', 'Mighty Angels FC', '/images/teams/mighty-angels.png'),
   T('t-stars', 'African Stars Queens FC', '/images/teams/african-stars.png'),
   T('t-vpower', 'V-Power Angels FC', '/images/teams/vpower-angels.png'),
@@ -81,7 +81,7 @@ export const seedMatches = [
   M('m06', 6, 'V-Power Angels FC', '/images/teams/vpower-angels.png', '2026-11-28T13:00:00+02:00', 'H.T.S Stadium, Windhoek', false, 'scheduled'),
   M('m07', 7, 'Millennium Julinho Ladies FC', '/images/teams/julinho.png', '2026-11-29T09:00:00+02:00', 'H.T.S Stadium, Windhoek', false, 'scheduled'),
   // Rounds 8 & 9 — NFA weekly fixtures of 30 Nov 2026 (both Hope home games)
-  M('m08', 8, 'Pamwe SC', '', '2026-12-05T14:00:00+02:00', 'Independence Stadium, Oshakati', true, 'scheduled'),
+  M('m08', 8, 'Pamwe SC', '/images/teams/pamwe.png', '2026-12-05T14:00:00+02:00', 'Independence Stadium, Oshakati', true, 'scheduled'),
   M('m09', 9, 'UNAM Bokkies FC', '/images/teams/unam.png', '2026-12-06T14:00:00+02:00', 'Independence Stadium, Oshakati', true, 'scheduled'),
 ];
 
@@ -152,7 +152,7 @@ export const newPlayersDec2026 = [
 seedPlayers.push(...newPlayersDec2026);
 for (const p of seedPlayers) if (p.id !== 'p16') p.captain = false;
 
-export const SEED_VERSION = 11;
+export const SEED_VERSION = 12;
 
 export const seed = {
   version: SEED_VERSION,
