@@ -39,6 +39,7 @@ function PlayerForm({ initial, onClose }) {
             </select>
           </Field>
           <Field label="Nationality"><input className="input" value={p.nationality} onChange={set('nationality')} /></Field>
+          <Field label="Birthday (optional)"><input className="input" type="date" value={p.birthday || ''} onChange={set('birthday')} /></Field>
           <Field label="Captain">
             <label className="check"><input type="checkbox" checked={p.captain} onChange={set('captain')} /> Club captain</label>
           </Field>

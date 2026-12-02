@@ -64,7 +64,7 @@ const NAV = [
   ['results', 'League Results', '▤'],
   ['players', 'Players & Staff', '👥'],
   ['tactics', 'Tactics Board', '⌖'],
-  ['graphic', 'Lineup Graphic', '▣'],
+  ['graphic', 'Social Graphics', '▣'],
   ['content', 'Website Content', '✎'],
   ['invoices', 'Invoices', '₪'],
   ['settings', 'Settings', '⚙'],

@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../lib/api.js';
 import { useSite } from '../../lib/SiteContext.jsx';
-import { fmtTime } from '../../lib/format.js';
-import { autoFill, emptyLineup, formationSlots, shirtName } from '../../lib/lineup.js';
+import { autoFill, emptyLineup, formationSlots } from '../../lib/lineup.js';
+import {
+  BODY, C, CREST, DISPLAY, FNB_LOGO, FORMATS, WSL_LOGO, badge, displayName, drawAvatar, drawBackground, drawContain, drawCover, drawFeature, drawPitch, drawPlayer, fitFont, initials, loadImg, matchLine, nickOf, plainFirst, roundRect, spaced, subsText, teamLogo, wrapLines,
+} from './graphicsKit.js';
+import { renderPoster, scorerLines } from './posters.js';
 import LineupEditor from './LineupEditor.jsx';
 import { PageHead, useToast } from './ui.jsx';
 
@@ -10,254 +13,6 @@ import { PageHead, useToast } from './ui.jsx';
    Lineup Graphic — a "Starting XI" image for social media, drawn on a
    canvas so it can be downloaded as a PNG or shared straight from a phone.
 ------------------------------------------------------------------- */
-
-const FORMATS = {
-  feed: { label: 'Post 4:5', w: 1080, h: 1350 },
-  story: { label: 'Story 9:16', w: 1080, h: 1920 },
-};
-const C = {
-  red: '#d0102b', deep: '#9a0a1d', dark: '#4a030d', gold: '#ffd400', ink: '#141316', white: '#ffffff',
-};
-const DISPLAY = 'Anton, Impact, "Arial Narrow", sans-serif';
-const BODY = 'Poppins, "Segoe UI", Arial, sans-serif';
-const FNB_LOGO = '/images/fnb-logo.png';
-const WSL_LOGO = '/images/teams/wsl-logo.png';
-const CREST = '/images/crest.png';
-
-/* ---------- helpers ---------- */
-const imgCache = new Map();
-function loadImg(src) {
-  if (!src) return Promise.resolve(null);
-  if (!imgCache.has(src)) {
-    imgCache.set(src, new Promise((resolve) => {
-      const i = new Image();
-      // photos uploaded to cloud storage live on another domain; ask for CORS so the canvas can still be exported
-      if (/^https?:\/\//.test(src) && !src.startsWith(window.location.origin)) i.crossOrigin = 'anonymous';
-      i.onload = () => resolve(i);
-      i.onerror = () => resolve(null);
-      i.src = src;
-    }));
-  }
-  return imgCache.get(src);
-}
-
-const nickOf = (p) => (p?.firstName || '').match(/["“”']([^"“”']+)["“”']/)?.[1] || '';
-const plainFirst = (p) => (p?.firstName || '').replace(/\s*["“”'][^"“”']*["“”']\s*/g, ' ').trim();
-function displayName(p, style) {
-  if (!p) return '';
-  if (style === 'nick') return nickOf(p) || shirtName({ ...p, firstName: plainFirst(p) });
-  if (style === 'last') return p.lastName || plainFirst(p);
-  return shirtName({ ...p, firstName: plainFirst(p) });
-}
-const initials = (s) => s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-/** Set a font, shrinking it until the text fits the width. Returns the size used. */
-function fitFont(ctx, text, maxW, size, weight, family, min = 10) {
-  let s = size;
-  do { ctx.font = `${weight} ${s}px ${family}`; s -= 1; } while (ctx.measureText(text).width > maxW && s > min);
-  return s + 1;
-}
-
-/** Letter-spaced text (canvas letterSpacing isn't available everywhere). */
-function spaced(ctx, text, x, y, spacing, align = 'center') {
-  const chars = [...text];
-  const total = chars.reduce((a, ch) => a + ctx.measureText(ch).width, 0) + spacing * (chars.length - 1);
-  let cx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
-  const prev = ctx.textAlign;
-  ctx.textAlign = 'left';
-  for (const ch of chars) { ctx.fillText(ch, cx, y); cx += ctx.measureText(ch).width + spacing; }
-  ctx.textAlign = prev;
-  return total;
-}
-
-/** Draw an image to fill a box (cropped, biased to the top so faces stay in). */
-function drawCover(ctx, img, x, y, w, h, topBias = 0.06, zoom = 1) {
-  const s = Math.max(w / img.width, h / img.height) * zoom;
-  const sw = w / s; const sh = h / s;
-  const sx = (img.width - sw) / 2;
-  const sy = Math.min(img.height - sh, Math.max(0, img.height * topBias));
-  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
-}
-function drawContain(ctx, img, x, y, w, h) {
-  const s = Math.min(w / img.width, h / img.height);
-  const dw = img.width * s; const dh = img.height * s;
-  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
-}
-
-/* ---------- pieces ---------- */
-function drawBackground(ctx, W, H) {
-  const g = ctx.createLinearGradient(0, 0, W * 0.3, H);
-  g.addColorStop(0, C.red); g.addColorStop(0.55, C.deep); g.addColorStop(1, C.dark);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // jersey-style diagonal stripes
-  ctx.save();
-  ctx.globalAlpha = 0.07; ctx.strokeStyle = '#fff'; ctx.lineWidth = 14;
-  for (let i = -H; i < W + H; i += 46) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i - H * 0.6, H); ctx.stroke(); }
-  ctx.restore();
-  // soft light from the top
-  const r = ctx.createRadialGradient(W / 2, -H * 0.1, 10, W / 2, -H * 0.1, H * 0.7);
-  r.addColorStop(0, 'rgba(255,255,255,0.22)'); r.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
-}
-
-function drawPitch(ctx, x, y, w, h) {
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18;
-  roundRect(ctx, x, y, w, h, 26); ctx.fillStyle = '#0b9a2c'; ctx.fill();
-  ctx.restore();
-  ctx.save();
-  roundRect(ctx, x, y, w, h, 26); ctx.clip();
-  const bands = 12;
-  for (let i = 0; i < bands; i++) {
-    ctx.fillStyle = i % 2 ? '#0a9129' : '#0ea532';
-    ctx.fillRect(x, y + (h / bands) * i, w, h / bands + 1);
-  }
-  const vg = ctx.createRadialGradient(x + w / 2, y + h / 2, w * 0.2, x + w / 2, y + h / 2, h * 0.75);
-  vg.addColorStop(0, 'rgba(255,255,255,0.06)'); vg.addColorStop(1, 'rgba(0,0,0,0.22)');
-  ctx.fillStyle = vg; ctx.fillRect(x, y, w, h);
-
-  const m = w * 0.045;
-  const ix = x + m; const iy = y + m; const iw = w - m * 2; const ih = h - m * 2;
-  ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = Math.max(3, w * 0.006); ctx.fillStyle = 'rgba(255,255,255,0.92)';
-  ctx.strokeRect(ix, iy, iw, ih);
-  const cy = iy + ih / 2;
-  ctx.beginPath(); ctx.moveTo(ix, cy); ctx.lineTo(ix + iw, cy); ctx.stroke();
-  ctx.beginPath(); ctx.arc(x + w / 2, cy, iw * 0.135, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath(); ctx.arc(x + w / 2, cy, w * 0.008, 0, Math.PI * 2); ctx.fill();
-  for (const top of [true, false]) {
-    const dir = top ? 1 : -1; const edge = top ? iy : iy + ih;
-    const bw = iw * 0.59; const bd = ih * 0.157; const sw = iw * 0.27; const sd = ih * 0.052;
-    ctx.strokeRect(x + (w - bw) / 2, top ? edge : edge - bd, bw, bd);
-    ctx.strokeRect(x + (w - sw) / 2, top ? edge : edge - sd, sw, sd);
-    const spot = edge + dir * ih * 0.105;
-    ctx.beginPath(); ctx.arc(x + w / 2, spot, w * 0.007, 0, Math.PI * 2); ctx.fill();
-    // the "D"
-    const R = iw * 0.135; const dy = bd - ih * 0.105; const a = Math.acos(Math.min(1, dy / R));
-    ctx.beginPath();
-    if (top) ctx.arc(x + w / 2, spot, R, Math.PI / 2 - a, Math.PI / 2 + a);
-    else ctx.arc(x + w / 2, spot, R, -Math.PI / 2 - a, -Math.PI / 2 + a);
-    ctx.stroke();
-    // goal
-    const gw = iw * 0.12; const gd = m * 0.55;
-    ctx.strokeRect(x + (w - gw) / 2, top ? edge - gd : edge, gw, gd);
-  }
-  const cr = iw * 0.03;
-  for (const [cx2, cy2, a0] of [[ix, iy, 0], [ix + iw, iy, Math.PI / 2], [ix + iw, iy + ih, Math.PI], [ix, iy + ih, -Math.PI / 2]]) {
-    ctx.beginPath(); ctx.arc(cx2, cy2, cr, a0, a0 + Math.PI / 2); ctx.stroke();
-  }
-  ctx.restore();
-  return { ix, iy, iw, ih };
-}
-
-function drawAvatar(ctx, img, cx, cy, r, label) {
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = r * 0.5; ctx.shadowOffsetY = r * 0.15;
-  ctx.beginPath(); ctx.arc(cx, cy, r + r * 0.09, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
-  ctx.restore();
-  ctx.save();
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
-  const bg = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
-  bg.addColorStop(0, '#f4f2f2'); bg.addColorStop(1, '#d9d4d5');
-  ctx.fillStyle = bg; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-  if (img) { const tall = img.height > img.width * 1.1; drawCover(ctx, img, cx - r, cy - r, r * 2, r * 2, tall ? 0.09 : 0.02, tall ? 1.45 : 1.1); }
-  else {
-    ctx.fillStyle = C.deep; ctx.font = `${r * 0.8}px ${DISPLAY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(initials(label || '?'), cx, cy + r * 0.04);
-  }
-  ctx.restore();
-}
-
-function badge(ctx, cx, cy, r, text, fill, color) {
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = r * 0.6; ctx.shadowOffsetY = r * 0.15;
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill();
-  ctx.restore();
-  ctx.lineWidth = Math.max(2, r * 0.14); ctx.strokeStyle = '#fff';
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-  ctx.save();
-  ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  fitFont(ctx, text, r * 1.5, Math.round(r * 1.15), 400, DISPLAY);
-  ctx.fillText(text, cx, cy + r * 0.06);
-  ctx.restore();
-}
-
-function drawPlayer(ctx, { p, img, cx, cy, r, name, captain, maxPill }) {
-  drawAvatar(ctx, img, cx, cy, r, name);
-  if (p?.number != null && p.number !== '') badge(ctx, cx - r * 0.78, cy - r * 0.72, r * 0.34, String(p.number), C.red, '#fff');
-  if (captain) badge(ctx, cx + r * 0.78, cy - r * 0.72, r * 0.3, 'C', C.gold, C.ink);
-  // name pill
-  const fs = fitFont(ctx, name, maxPill - r * 0.5, Math.round(r * 0.42), 600, BODY, 12);
-  const tw = ctx.measureText(name).width;
-  const ph = fs * 1.75; const pw = Math.min(maxPill, tw + fs * 1.3);
-  const py = cy + r * 0.92;
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
-  roundRect(ctx, cx - pw / 2, py, pw, ph, ph / 2); ctx.fillStyle = 'rgba(20,19,22,0.94)'; ctx.fill();
-  ctx.restore();
-  roundRect(ctx, cx - pw / 2, py, pw, ph, ph / 2); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(name, cx, py + ph / 2 + 1);
-}
-
-function teamLogo(ctx, img, name, x, y, size) {
-  if (img) { drawContain(ctx, img, x, y, size, size); return; }
-  ctx.save();
-  ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size * 0.46, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `${size * 0.36}px ${DISPLAY}`;
-  ctx.fillText(initials(name), x + size / 2, y + size / 2 + 2);
-  ctx.restore();
-}
-
-function matchLine(match) {
-  if (!match?.date) return '';
-  const d = new Date(match.date);
-  const day = d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }).replace(/,/g, '');
-  const time = match.timeTbc ? 'TIME TBC' : fmtTime(match.date).replace(':', 'H');
-  return [day, time, match.venue].filter(Boolean).join('  ·  ').toUpperCase();
-}
-
-/** Wrap words into lines no wider than maxW (font must already be set). */
-function wrapLines(ctx, text, maxW, sep = ' ') {
-  const words = text.split(sep); const lines = []; let line = '';
-  for (const w of words) {
-    const t = line ? `${line}${sep}${w}` : w;
-    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
-/** The featured player: a transparent cut-out stands on the floor; a normal photo fills the box. */
-function drawFeature(ctx, img, x, y, w, h, cutout) {
-  if (!img) return;
-  if (cutout) {
-    const s = Math.min((h * 0.96) / img.height, (w * 1.15) / img.width);
-    const dw = img.width * s; const dh = img.height * s;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 50; ctx.shadowOffsetX = -10;
-    ctx.drawImage(img, x + (w - dw) / 2, y + h - dh, dw, dh);
-    ctx.restore();
-  } else {
-    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
-    drawCover(ctx, img, x, y, w, h, 0.02);
-    ctx.restore();
-  }
-}
-
-function subsText(bench, style) {
-  return bench.map((p) => displayName(p, style === 'shirt' ? 'last' : style).toUpperCase().replace(/ /g, '\u00a0')).join(', ');
-}
 
 /* "Split": photo on the left, white panel with the XI on the right */
 function drawSplit(ctx, W, H, o, im) {
@@ -621,24 +376,60 @@ function benchRow(ctx, p, img, x, y, w, h, nameStyle) {
 }
 
 /* ------------------------------------------------------------------ */
+const KINDS = [
+  ['lineup', 'Lineup', '⚽'],
+  ['fixtures', 'Fixtures', '📅'],
+  ['result', 'Result', '🏁'],
+  ['birthday', 'Birthday', '🎂'],
+];
+const TITLE_CHIPS = {
+  lineup: ['Starting XI', 'Matchday XI', 'Team News', 'Our XI'],
+  fixtures: ['Match Schedule', 'Upcoming Fixtures', 'Matchday Ahead', 'Next Up'],
+  result: ['Match Result', 'Full Time', 'Final Score', 'Victory!'],
+};
+const DEFAULT_TITLE = { lineup: 'Starting XI', fixtures: 'Match Schedule', result: 'Match Result' };
+const dayMonth = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+
+/** Days until this player's next birthday (0 = today), or Infinity when no birthday is saved. */
+function daysToBirthday(p, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(p?.birthday || '');
+  if (!m) return Infinity;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let next = new Date(now.getFullYear(), Number(m[2]) - 1, Number(m[3]));
+  if (next < today) next = new Date(now.getFullYear() + 1, Number(m[2]) - 1, Number(m[3]));
+  return Math.round((next - today) / 86400000);
+}
+
 export default function LineupGraphic() {
   const { data } = useSite();
   const toast = useToast();
   const canvasRef = useRef(null);
   const [matches, setMatches] = useState(null);
+  const [kind, setKind] = useState('lineup');
   const [matchId, setMatchId] = useState('');
   const [format, setFormat] = useState('feed');
   const [design, setDesign] = useState('pitch');
-  const [feature, setFeature] = useState(''); // image src of the featured player ('' = captain's photo)
-  const [title, setTitle] = useState('Starting XI');
+  const [features, setFeatures] = useState({}); // chosen featured image per poster type ('' = automatic)
+  const [titles, setTitles] = useState(DEFAULT_TITLE);
   const [showBench, setShowBench] = useState(true);
   const [nameStyle, setNameStyle] = useState('shirt');
   const [footer, setFooter] = useState('#HopeFFC');
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
+  // fixtures
+  const [fixIds, setFixIds] = useState(null);
+  const [pill, setPill] = useState('');
+  // result
+  const [resultId, setResultId] = useState('');
+  // birthday
+  const [bdayId, setBdayId] = useState('');
+  const [bdayDate, setBdayDate] = useState(null);
+  const [bdayMsg, setBdayMsg] = useState('Wishing you a fantastic year on and off the pitch!');
 
   const players = data.players;
   const byId = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p])), [players]);
+  const title = titles[kind] ?? '';
+  const setTitle = (t) => setTitles((x) => ({ ...x, [kind]: t }));
 
   const loadMatches = () => api('/matches').then((all) => {
     setMatches(all);
@@ -650,6 +441,10 @@ export default function LineupGraphic() {
   }).catch(() => setMatches(data.matches));
   useEffect(() => { loadMatches(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const upcoming = (matches || []).filter((m) => m.status !== 'finished').sort((a, b) => new Date(a.date) - new Date(b.date));
+  const played = (matches || []).filter((m) => m.status === 'finished').sort((a, b) => new Date(b.date) - new Date(a.date));
+
+  /* ----- lineup ----- */
   const match = matches?.find((m) => m.id === matchId) || null;
   const hasLineup = !!match?.lineup?.starters?.some(Boolean);
   const lineup = useMemo(() => {
@@ -658,14 +453,37 @@ export default function LineupGraphic() {
     base.bench = base.bench || [];
     return hasLineup ? base : autoFill(base, players);
   }, [match, hasLineup, players]);
-
   const slots = formationSlots(lineup.formation);
   const starters = slots.map((slot, i) => ({ slot, p: byId[lineup.starters[i]] || null }));
   const bench = lineup.bench.map((id) => byId[id]).filter(Boolean);
-  const captainId = lineup.captain || starters.find((s) => s.p?.captain)?.p.id || '';
+  const captainId = lineup.captain || starters.find((s) => s.p?.captain)?.p.id || players.find((p) => p.captain)?.id || '';
 
-  // featured image choices: the transparent cut-outs from the photo shoot, then every player's photo
-  // (starting XI first, then the reserves, then everyone else, then the photo-shoot cut-outs)
+  /* ----- fixtures ----- */
+  // default: the next games within 10 days of the first upcoming one (max 4)
+  const autoFix = upcoming.filter((m) => upcoming[0] && new Date(m.date) - new Date(upcoming[0].date) < 10 * 86400000).slice(0, 4).map((m) => m.id);
+  const fixSel = (fixIds || autoFix).map((id) => (matches || []).find((m) => m.id === id)).filter(Boolean).sort((a, b) => new Date(a.date) - new Date(b.date));
+  const maxFix = format === 'story' ? 5 : 4;
+  const toggleFix = (id) => {
+    const cur = fixIds || autoFix;
+    if (cur.includes(id)) setFixIds(cur.filter((x) => x !== id));
+    else if (cur.length < maxFix) setFixIds([...cur, id]);
+    else toast(`Up to ${maxFix} games fit on one poster`, 'err');
+  };
+  const rounds = [...new Set(fixSel.map((m) => (m.competition || '').match(/Round\s*(\d+)/i)?.[1]).filter(Boolean))];
+  const autoPill = rounds.length ? `Round${rounds.length > 1 ? 's' : ''} ${rounds.join(' & ')}` : 'This week';
+
+  /* ----- result ----- */
+  const resultMatch = played.find((m) => m.id === resultId) || played[0] || null;
+  const scorers = resultMatch ? scorerLines(resultMatch, byId) : [];
+  const firstScorer = resultMatch && byId[(resultMatch.events || []).find((e) => e.type === 'goal' && e.team === 'hope' && byId[e.playerId])?.playerId];
+
+  /* ----- birthday ----- */
+  const byBirthday = [...players].sort((a, b) => daysToBirthday(a) - daysToBirthday(b) || a.number - b.number);
+  const bdayPlayer = byId[bdayId] || byBirthday[0] || null;
+  const bdayAuto = bdayPlayer?.birthday ? dayMonth(`2000-${bdayPlayer.birthday.slice(5, 10)}T12:00:00`) : dayMonth(new Date().toISOString());
+  const bdayLabel = bdayDate ?? bdayAuto;
+
+  /* ----- featured image ----- */
   const inXI = new Set(starters.map((x) => x.p?.id).filter(Boolean));
   const ordered = [...players].sort((a, b) => (inXI.has(b.id) - inXI.has(a.id)) || (bench.includes(b) - bench.includes(a)) || a.number - b.number);
   const playerCutouts = ordered.filter((p) => p.cutout).map((p) => ({ src: p.cutout, title: `${displayName(p, 'shirt')} (cut-out)`, cut: true }));
@@ -674,37 +492,57 @@ export default function LineupGraphic() {
   const photos = ordered.filter((p) => p.photo).map((p) => ({ src: p.photo, title: `${displayName(p, 'shirt')} (photo)`, cut: false }));
   const choices = [...playerCutouts, ...shoot, ...photos];
   const captain = byId[captainId];
-  const featureSrc = feature || captain?.cutout || playerCutouts[0]?.src || shoot[0]?.src || captain?.photo || '';
+  const autoFeature = kind === 'birthday' ? (bdayPlayer?.cutout || bdayPlayer?.photo)
+    : kind === 'result' ? (firstScorer?.cutout || captain?.cutout)
+      : captain?.cutout;
+  const featureSrc = features[kind] || autoFeature || playerCutouts[0]?.src || shoot[0]?.src || captain?.photo || '';
   const featureCutout = !!choices.find((c) => c.src === featureSrc)?.cut;
+  const setFeature = (src) => setFeatures((f) => ({ ...f, [kind]: src }));
+  const showFeature = kind === 'result' || kind === 'birthday' || (kind === 'lineup' && design !== 'pitch');
+
   const pickDesign = (d) => {
     setDesign(d);
     if (d !== 'pitch' && nameStyle === 'shirt') setNameStyle('last');
     if (d === 'pitch' && nameStyle === 'last') setNameStyle('shirt');
   };
 
-  const opts = {
-    design, feature: featureSrc, featureCutout,
-    format, title: title || 'Starting XI', showBench: showBench && bench.length > 0, nameStyle, footer,
-    match, starters, bench, captainId,
-    clubShort: data.content.shortName, clubName: data.content.clubName, league: data.content.league,
+  const common = {
+    kind, format, footer, feature: featureSrc, featureCutout,
+    clubShort: data.content.shortName, clubName: data.content.clubName, league: data.content.league, season: data.content.season,
   };
+  const opts = kind === 'lineup' ? {
+    ...common, design, title: title || 'Starting XI', showBench: showBench && bench.length > 0, nameStyle,
+    match, starters, bench, captainId,
+  } : kind === 'fixtures' ? {
+    ...common, title: title || 'Match Schedule', pill: pill || autoPill, fixtures: fixSel.map((m) => ({ match: m })),
+  } : kind === 'result' ? {
+    ...common, title: title || 'Match Result', match: resultMatch, scorers,
+  } : {
+    ...common, player: bdayPlayer, dateLabel: bdayLabel, message: bdayMsg,
+  };
+  const ready = !!matches && (kind !== 'result' || !!resultMatch) && (kind !== 'fixtures' || fixSel.length > 0) && (kind !== 'birthday' || !!bdayPlayer);
 
   // redraw whenever anything changes (the newest draw wins)
   const drawId = useRef(0);
-  const key = JSON.stringify({ ...opts, match: match && { ...match, events: undefined, clock: undefined } });
+  const strip = (m) => m && { ...m, clock: undefined };
+  const key = JSON.stringify({ ...opts, match: strip(opts.match), fixtures: opts.fixtures?.map((f) => f.match.id + f.match.date + f.match.opponentLogo) });
   useEffect(() => {
-    if (!matches || !canvasRef.current) return;
+    if (!ready || !canvasRef.current) return;
     const id = ++drawId.current;
     const off = document.createElement('canvas');
-    renderGraphic(off, opts).then(() => {
+    (kind === 'lineup' ? renderGraphic(off, opts) : renderPoster(off, opts)).then(() => {
       if (id !== drawId.current || !canvasRef.current) return;
       const c = canvasRef.current;
       c.width = off.width; c.height = off.height;
       c.getContext('2d').drawImage(off, 0, 0);
     }).catch((e) => toast(`Could not draw the graphic (${e.message})`, 'err'));
-  }, [key, matches]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fileBase = `hope-${(title || 'lineup').toLowerCase().replace(/[^a-z0-9]+/g, '-')}${match ? `-vs-${match.opponent.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : ''}-${format}`.replace(/-+/g, '-');
+  const slug = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const subject = kind === 'lineup' ? (match ? `vs-${slug(match.opponent)}` : '')
+    : kind === 'result' ? (resultMatch ? `vs-${slug(resultMatch.opponent)}` : '')
+      : kind === 'birthday' ? slug(bdayPlayer?.lastName) : slug(opts.pill);
+  const fileBase = `hope-${kind === 'birthday' ? 'birthday' : slug(opts.title)}-${subject}-${format}`.replace(/-+/g, '-');
   const getBlob = () => new Promise((resolve, reject) => {
     try { canvasRef.current.toBlob((b) => (b ? resolve(b) : reject(new Error('empty image'))), 'image/png'); } catch (e) { reject(e); }
   });
@@ -717,7 +555,7 @@ export default function LineupGraphic() {
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch (e) {
-      toast(e.name === 'SecurityError' ? 'A player photo is stored on a site that blocks downloads. Re-upload that photo in Players.' : `Could not export (${e.message})`, 'err');
+      toast(e.name === 'SecurityError' ? 'A photo is stored on a site that blocks downloads. Re-upload that photo in Players.' : `Could not export (${e.message})`, 'err');
     }
     setBusy(false);
   };
@@ -726,53 +564,124 @@ export default function LineupGraphic() {
     try {
       const file = new File([await getBlob()], `${fileBase}.png`, { type: 'image/png' });
       if (!navigator.canShare({ files: [file] })) return download();
-      await navigator.share({ files: [file], title: `${data.content.shortName} · ${title}`, text: footer });
+      await navigator.share({ files: [file], title: `${data.content.shortName} · ${opts.title || 'Happy Birthday'}`, text: footer });
     } catch (e) { if (e.name !== 'AbortError') download(); }
   };
 
-  const upcoming = (matches || []).filter((m) => m.status !== 'finished').sort((a, b) => new Date(a.date) - new Date(b.date));
-  const played = (matches || []).filter((m) => m.status === 'finished').sort((a, b) => new Date(b.date) - new Date(a.date));
-  const label = (m) => `${m.home ? 'vs' : '@'} ${m.opponent} · ${new Date(m.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}${m.lineup?.starters?.some(Boolean) ? ' ✓' : ''}`;
+  const label = (m) => `${m.home ? 'vs' : '@'} ${m.opponent} · ${dayMonth(m.date)}${m.lineup?.starters?.some(Boolean) ? ' ✓' : ''}`;
+  const resLabel = (m) => `${m.home ? 'vs' : '@'} ${m.opponent} · ${m.hopeScore}–${m.oppScore} · ${dayMonth(m.date)}`;
+  const bdayText = (p) => {
+    const d = daysToBirthday(p);
+    return d === 0 ? ' · 🎂 today!' : d === 1 ? ' · tomorrow' : d < 8 ? ` · in ${d} days` : p.birthday ? ` · ${dayMonth(`2000-${p.birthday.slice(5, 10)}T12:00:00`)}` : '';
+  };
 
   return (
     <div className="lg">
-      <PageHead title="Lineup Graphic" sub="Make a Starting XI image for WhatsApp, Facebook and Instagram, with the club crest, league and FNB logos.">
-        {canShare && <button className="btn btn--sm btn--ghost" onClick={share} disabled={busy || !matches}>Share…</button>}
-        <button className="btn btn--primary" onClick={download} disabled={busy || !matches}>{busy ? 'Exporting…' : 'Download PNG'}</button>
+      <PageHead title="Social Graphics" sub="Lineups, fixtures, results and birthday posters for WhatsApp, Facebook and Instagram — with the club crest, league and FNB logos.">
+        {canShare && <button className="btn btn--sm btn--ghost" onClick={share} disabled={busy || !ready}>Share…</button>}
+        <button className="btn btn--primary" onClick={download} disabled={busy || !ready}>{busy ? 'Exporting…' : 'Download PNG'}</button>
       </PageHead>
+
+      <div className="lg-kinds" role="tablist">
+        {KINDS.map(([k, l, ic]) => (
+          <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? 'is-on' : ''} onClick={() => setKind(k)}>
+            <span aria-hidden="true">{ic}</span> {l}
+          </button>
+        ))}
+      </div>
 
       <div className="lg-grid">
         <aside>
-          <div className="panel">
-            <h3>Match</h3>
-            <label className="field">
-              <span className="field__label">Lineup from</span>
-              <select className="input" value={matchId} onChange={(e) => setMatchId(e.target.value)}>
-                {upcoming.length > 0 && <optgroup label="Upcoming">{upcoming.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}</optgroup>}
-                {played.length > 0 && <optgroup label="Played">{played.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}</optgroup>}
-              </select>
-              <span className="field__hint">✓ = lineup already picked</span>
-            </label>
-            {match && !hasLineup && (
-              <p className="lg-note">No lineup picked for this match yet, so this is a suggested XI. Pick the real one to post it.</p>
-            )}
-            {match && (
-              <button className="btn btn--sm btn--ghost btn--block lg-mt" onClick={() => setEditing(match)}>
-                {hasLineup ? 'Edit lineup, captain & reserves' : 'Pick lineup, captain & reserves'}
-              </button>
-            )}
-          </div>
+          {kind === 'lineup' && (
+            <div className="panel">
+              <h3>Match</h3>
+              <label className="field">
+                <span className="field__label">Lineup from</span>
+                <select className="input" value={matchId} onChange={(e) => setMatchId(e.target.value)}>
+                  {upcoming.length > 0 && <optgroup label="Upcoming">{upcoming.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}</optgroup>}
+                  {played.length > 0 && <optgroup label="Played">{played.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}</optgroup>}
+                </select>
+                <span className="field__hint">✓ = lineup already picked</span>
+              </label>
+              {match && !hasLineup && (
+                <p className="lg-note">No lineup picked for this match yet, so this is a suggested XI. Pick the real one to post it.</p>
+              )}
+              {match && (
+                <button className="btn btn--sm btn--ghost btn--block lg-mt" onClick={() => setEditing(match)}>
+                  {hasLineup ? 'Edit lineup, captain & reserves' : 'Pick lineup, captain & reserves'}
+                </button>
+              )}
+            </div>
+          )}
+
+          {kind === 'fixtures' && (
+            <div className="panel">
+              <h3>Games on the poster</h3>
+              {upcoming.length === 0 && <p className="muted small">No upcoming matches. Add them in Matches.</p>}
+              <div className="lg-list">
+                {upcoming.map((m) => (
+                  <label key={m.id} className="lg-check">
+                    <input type="checkbox" checked={fixSel.some((x) => x.id === m.id)} onChange={() => toggleFix(m.id)} />
+                    <span>{m.home ? 'vs' : '@'} {m.opponent} <small className="muted">· {dayMonth(m.date)}</small></span>
+                  </label>
+                ))}
+              </div>
+              <label className="field lg-mt">
+                <span className="field__label">Label under the title</span>
+                <input className="input" value={pill} maxLength={30} placeholder={autoPill} onChange={(e) => setPill(e.target.value)} />
+              </label>
+            </div>
+          )}
+
+          {kind === 'result' && (
+            <div className="panel">
+              <h3>Match</h3>
+              <label className="field">
+                <span className="field__label">Result of</span>
+                <select className="input" value={resultMatch?.id || ''} onChange={(e) => setResultId(e.target.value)}>
+                  {played.map((m) => <option key={m.id} value={m.id}>{resLabel(m)}</option>)}
+                </select>
+              </label>
+              {!played.length && <p className="muted small">No finished matches yet.</p>}
+              <p className="muted small lg-mt">
+                {scorers.length ? `Scorers: ${scorers.join(' · ')}` : 'No Hope scorers recorded. Add goals with the scorer in Live Match → Add event and they appear here.'}
+              </p>
+            </div>
+          )}
+
+          {kind === 'birthday' && (
+            <div className="panel">
+              <h3>Birthday</h3>
+              <label className="field">
+                <span className="field__label">Player</span>
+                <select className="input" value={bdayPlayer?.id || ''} onChange={(e) => { setBdayId(e.target.value); setBdayDate(null); setFeatures((f) => ({ ...f, birthday: '' })); }}>
+                  {byBirthday.map((p) => <option key={p.id} value={p.id}>{p.number}. {p.firstName} {p.lastName}{bdayText(p)}</option>)}
+                </select>
+                <span className="field__hint">Save birthdays in Players &amp; Staff and the next birthday comes first.</span>
+              </label>
+              <label className="field lg-mt">
+                <span className="field__label">Date shown</span>
+                <input className="input" value={bdayLabel} maxLength={14} onChange={(e) => setBdayDate(e.target.value)} />
+              </label>
+              <label className="field lg-mt">
+                <span className="field__label">Message</span>
+                <input className="input" value={bdayMsg} maxLength={90} onChange={(e) => setBdayMsg(e.target.value)} />
+              </label>
+            </div>
+          )}
 
           <div className="panel">
             <h3>Design</h3>
-            <div className="lg-designs">
-              {[['pitch', 'Pitch', 'Formation on a pitch'], ['split', 'Split', 'Photo + white panel'], ['spotlight', 'Spotlight', 'All red, big names']].map(([k, l, d]) => (
-                <button key={k} className={`lg-design lg-design--${k} ${design === k ? 'is-on' : ''}`} onClick={() => pickDesign(k)}>
-                  <i aria-hidden="true" /><b>{l}</b><small>{d}</small>
-                </button>
-              ))}
-            </div>
-            {design !== 'pitch' && (
+            {kind === 'lineup' && (
+              <div className="lg-designs">
+                {[['pitch', 'Pitch', 'Formation on a pitch'], ['split', 'Split', 'Photo + white panel'], ['spotlight', 'Spotlight', 'All red, big names']].map(([k, l, d]) => (
+                  <button key={k} className={`lg-design lg-design--${k} ${design === k ? 'is-on' : ''}`} onClick={() => pickDesign(k)}>
+                    <i aria-hidden="true" /><b>{l}</b><small>{d}</small>
+                  </button>
+                ))}
+              </div>
+            )}
+            {showFeature && (
               <>
                 <span className="field__label lg-mt lg-block">Featured player</span>
                 <div className="lg-thumbs">
@@ -790,25 +699,33 @@ export default function LineupGraphic() {
                 <button key={k} className={format === k ? 'is-on' : ''} onClick={() => setFormat(k)}>{f.label}</button>
               ))}
             </div>
-            <label className="field lg-mt">
-              <span className="field__label">Title</span>
-              <input className="input" value={title} maxLength={28} onChange={(e) => setTitle(e.target.value)} />
-            </label>
-            <div className="lg-chips">
-              {['Starting XI', 'Matchday XI', 'Team News', 'Our XI'].map((t) => (
-                <button key={t} className={title === t ? 'is-on' : ''} onClick={() => setTitle(t)}>{t}</button>
-              ))}
-            </div>
-            <span className="field__label lg-mt lg-block">Player names</span>
-            <div className="lg-seg">
-              {[['shirt', 'R. Nangombe'], ['nick', 'Nickname'], ['last', 'Surname']].map(([k, l]) => (
-                <button key={k} className={nameStyle === k ? 'is-on' : ''} onClick={() => setNameStyle(k)}>{l}</button>
-              ))}
-            </div>
-            <label className="lg-check lg-mt">
-              <input type="checkbox" checked={showBench} onChange={(e) => setShowBench(e.target.checked)} />
-              <span>Show reserves {bench.length ? `(${bench.length})` : '— none picked yet'}</span>
-            </label>
+            {kind !== 'birthday' && (
+              <>
+                <label className="field lg-mt">
+                  <span className="field__label">Title</span>
+                  <input className="input" value={title} maxLength={28} onChange={(e) => setTitle(e.target.value)} />
+                </label>
+                <div className="lg-chips">
+                  {TITLE_CHIPS[kind].map((t) => (
+                    <button key={t} className={title === t ? 'is-on' : ''} onClick={() => setTitle(t)}>{t}</button>
+                  ))}
+                </div>
+              </>
+            )}
+            {kind === 'lineup' && (
+              <>
+                <span className="field__label lg-mt lg-block">Player names</span>
+                <div className="lg-seg">
+                  {[['shirt', 'R. Nangombe'], ['nick', 'Nickname'], ['last', 'Surname']].map(([k, l]) => (
+                    <button key={k} className={nameStyle === k ? 'is-on' : ''} onClick={() => setNameStyle(k)}>{l}</button>
+                  ))}
+                </div>
+                <label className="lg-check lg-mt">
+                  <input type="checkbox" checked={showBench} onChange={(e) => setShowBench(e.target.checked)} />
+                  <span>Show reserves {bench.length ? `(${bench.length})` : '— none picked yet'}</span>
+                </label>
+              </>
+            )}
             <label className="field lg-mt">
               <span className="field__label">Footer text</span>
               <input className="input" value={footer} maxLength={40} onChange={(e) => setFooter(e.target.value)} />
@@ -818,7 +735,8 @@ export default function LineupGraphic() {
 
         <section className={`lg-preview lg-preview--${format}`}>
           {!matches && <p className="muted">Loading…</p>}
-          <canvas ref={canvasRef} aria-label="Lineup graphic preview" />
+          {matches && !ready && <p className="muted">{kind === 'result' ? 'No finished match to show yet.' : kind === 'fixtures' ? 'Tick at least one game.' : 'Add players first.'}</p>}
+          <canvas ref={canvasRef} aria-label="Graphic preview" style={ready ? undefined : { display: 'none' }} />
         </section>
       </div>
 
