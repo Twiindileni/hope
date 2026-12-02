@@ -12,6 +12,7 @@ import Players from './Players.jsx';
 import Content from './Content.jsx';
 import Invoices from './Invoices.jsx';
 import Tactics from './Tactics.jsx';
+import LineupGraphic from './LineupGraphic.jsx';
 import Settings from './Settings.jsx';
 import '../../styles/admin.css';
 
@@ -63,6 +64,7 @@ const NAV = [
   ['results', 'League Results', '▤'],
   ['players', 'Players & Staff', '👥'],
   ['tactics', 'Tactics Board', '⌖'],
+  ['graphic', 'Lineup Graphic', '▣'],
   ['content', 'Website Content', '✎'],
   ['invoices', 'Invoices', '₪'],
   ['settings', 'Settings', '⚙'],
@@ -108,6 +110,7 @@ function Shell({ user, onLogout }) {
           <Route path="results" element={<Results />} />
           <Route path="players" element={<Players />} />
           <Route path="tactics" element={<Tactics />} />
+          <Route path="graphic" element={<LineupGraphic />} />
           <Route path="content" element={<Content />} />
           <Route path="invoices/*" element={<Invoices />} />
           <Route path="settings" element={<Settings />} />
