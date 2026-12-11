@@ -71,18 +71,29 @@ const M = (id, round, opponent, opponentLogo, date, venue, home, status, hopeSco
   hopeScore, oppScore, period: status === 'finished' ? 'FT' : 'pre', clock: { running: false, base: 0, startedAt: null }, events: [], ...extra,
 });
 export const seedMatches = [
-  // Round 1 score worked out from the official log (Hope P3 F2 A9; Mighty Angels W1 F4 A8)
-  M('m01', 1, 'Mighty Angels FC', '/images/teams/mighty-angels.png', '2026-11-07T17:00:00+02:00', 'SKGA Sport Stadium, Oshakati', true, 'finished', 0, 3),
-  M('m02', 2, 'FC Ongos Ladies', '/images/teams/fc-ongos.png', '2026-11-14T12:00:00+02:00', '', false, 'finished', 1, 4, { timeTbc: true }),
-  M('m03', 3, 'Arrows Ladies FC', '/images/teams/arrows.png', '2026-11-15T12:00:00+02:00', '', false, 'finished', 1, 2, { timeTbc: true }),
-  M('m04', 4, 'Desert Queens FC', '', '2026-11-21T11:00:00+02:00', 'Tamariskia Stadium, Swakopmund', false, 'finished', 0, 2),
-  M('m05', 5, 'African Stars Queens FC', '/images/teams/african-stars.png', '2026-11-22T12:00:00+02:00', '', false, 'finished', 2, 2, { timeTbc: true }),
-  // Rounds 6 & 7 — NFA weekly fixtures of 23 Nov 2026
-  M('m06', 6, 'V-Power Angels FC', '/images/teams/vpower-angels.png', '2026-11-28T13:00:00+02:00', 'H.T.S Stadium, Windhoek', false, 'scheduled'),
-  M('m07', 7, 'Millennium Julinho Ladies FC', '/images/teams/julinho.png', '2026-11-29T09:00:00+02:00', 'H.T.S Stadium, Windhoek', false, 'scheduled'),
-  // Rounds 8 & 9 — NFA weekly fixtures of 30 Nov 2026 (both Hope home games)
+  // Amended FNB Women's Super League 2026/27 master fixture.
+  M('m01', 1, 'Mighty Angels FC', '/images/teams/mighty-angels.png', '2026-11-07T17:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', true, 'finished', 0, 3),
+  M('m02', 2, 'FC Ongos Ladies', '/images/teams/fc-ongos.png', '2026-11-14T12:00:00+02:00', 'H.T.S Stadium, Windhoek', false, 'finished', 1, 4),
+  M('m03', 3, 'Arrows Ladies FC', '/images/teams/arrows.png', '2026-11-15T13:00:00+02:00', 'H.T.S Stadium, Windhoek', false, 'finished', 1, 2),
+  M('m04', 4, 'Desert Queens FC', '/images/teams/desert-queens.png', '2026-11-21T11:00:00+02:00', 'Vineta Sports Stadium, Swakopmund', false, 'finished', 0, 2),
+  M('m05', 5, 'African Stars Queens FC', '/images/teams/african-stars.png', '2026-11-22T14:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', false, 'finished', 2, 2),
+  M('m06', 6, 'V-Power Angels FC', '/images/teams/vpower-angels.png', '2026-11-28T10:00:00+02:00', 'Pionier BS Sport Stadium, Windhoek', false, 'scheduled'),
+  M('m07', 7, 'Millennium Julinho Ladies FC', '/images/teams/julinho.png', '2026-11-29T10:00:00+02:00', 'H.T.S Stadium, Windhoek', false, 'scheduled'),
   M('m08', 8, 'Pamwe SC', '/images/teams/pamwe.png', '2026-12-05T14:00:00+02:00', 'Independence Stadium, Oshakati', true, 'scheduled'),
-  M('m09', 9, 'UNAM Bokkies FC', '/images/teams/unam.png', '2026-12-06T14:00:00+02:00', 'Independence Stadium, Oshakati', true, 'scheduled'),
+  M('m09', 9, 'UNAM Bokkies FC', '/images/teams/unam.png', '2026-12-06T13:00:00+02:00', 'Independence Stadium, Oshakati', true, 'scheduled'),
+  M('m10', 10, 'Mighty Gunners Ladies FC', '/images/teams/mighty-gunners.png', '2027-02-20T14:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', true, 'scheduled'),
+  M('m11', 11, 'Khomas Nampol Ladies FC', '', '2027-02-21T10:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', true, 'scheduled'),
+  M('m12', 12, 'Mighty Gunners Ladies FC', '/images/teams/mighty-gunners.png', '2027-02-27T12:00:00+02:00', 'H.T.S Stadium, Windhoek', false, 'scheduled'),
+  M('m13', 13, 'Khomas Nampol Ladies FC', '', '2027-02-28T13:00:00+02:00', 'H.T.S Stadium, Windhoek', false, 'scheduled'),
+  M('m14', 14, 'FC Ongos Ladies', '/images/teams/fc-ongos.png', '2027-03-13T11:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', true, 'scheduled'),
+  M('m15', 15, 'Arrows Ladies FC', '/images/teams/arrows.png', '2027-03-14T10:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', true, 'scheduled'),
+  M('m16', 16, 'UNAM Bokkies FC', '/images/teams/unam.png', '2027-04-10T14:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', true, 'scheduled'),
+  M('m17', 17, 'Pamwe SC', '/images/teams/pamwe.png', '2027-04-11T10:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', true, 'scheduled'),
+  M('m18', 18, 'V-Power Angels FC', '/images/teams/vpower-angels.png', '2027-05-08T11:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', true, 'scheduled'),
+  M('m19', 19, 'Millennium Julinho Ladies FC', '/images/teams/julinho.png', '2027-05-09T10:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', true, 'scheduled'),
+  M('m20', 20, 'African Stars Queens FC', '/images/teams/african-stars.png', '2027-06-12T14:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', true, 'scheduled'),
+  M('m21', 21, 'Desert Queens FC', '/images/teams/desert-queens.png', '2027-06-13T11:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', true, 'scheduled'),
+  M('m22', 22, 'Mighty Angels FC', '/images/teams/mighty-angels.png', '2027-06-27T15:00:00+02:00', 'Independence / Serverin K.G.A Stadium, Oshakati', false, 'scheduled'),
 ];
 
 // League results archive (all games per round) — source: NFA results of 22 Nov 2026
@@ -152,7 +163,7 @@ export const newPlayersDec2026 = [
 seedPlayers.push(...newPlayersDec2026);
 for (const p of seedPlayers) if (p.id !== 'p16') p.captain = false;
 
-export const SEED_VERSION = 13;
+export const SEED_VERSION = 14;
 
 export const seed = {
   version: SEED_VERSION,

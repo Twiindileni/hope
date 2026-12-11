@@ -230,6 +230,39 @@ function migrate(s) {
       || (/pamwe/i.test(x.opponent || '') && ((x.competition || '').includes('Round 8') || (x.date || '').slice(0, 10) === sm.date.slice(0, 10))));
     if (sm && !exists) s.matches.push(structuredClone(sm));
   }
+  if (v < 14) {
+    // Amended FNB Women's Super League 2026/27 master fixture: update rounds 1–9,
+    // then add all remaining Hope FFC fixtures for rounds 10–22.
+    for (const sm of seedMatches) {
+      const n = sm.competition.match(/Round (\d+)/)?.[1];
+      const m = s.matches.find((x) => x.id === sm.id)
+        || s.matches.find((x) => x.opponent === sm.opponent && (x.competition || '').includes(`Round ${n}`));
+      if (!m) {
+        s.matches.push(structuredClone(sm));
+      } else if (m.status !== 'finished') {
+        Object.assign(m, {
+          opponent: sm.opponent,
+          opponentLogo: sm.opponentLogo,
+          competition: sm.competition,
+          venue: sm.venue,
+          date: sm.date,
+          home: sm.home,
+        });
+        delete m.timeTbc;
+      } else {
+        // Preserve scores and status for completed games, but keep amended fixture details.
+        Object.assign(m, {
+          opponent: sm.opponent,
+          opponentLogo: sm.opponentLogo,
+          competition: sm.competition,
+          venue: sm.venue,
+          date: sm.date,
+          home: sm.home,
+        });
+        delete m.timeTbc;
+      }
+    }
+  }
   s.version = SEED_VERSION;
 }
 
